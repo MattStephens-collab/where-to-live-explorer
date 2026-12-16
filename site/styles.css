@@ -267,3 +267,16 @@ dialog#detail { overflow: hidden; }
   dialog#detail { position: fixed; inset: auto 0 0 0; margin: 0; max-height: 88vh; max-height: 88dvh; }
   dialog#detail .sheet-body { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
 }
+
+/* Compare on phones: each measure gets its own line, with the cities' values in even columns below it */
+@media (max-width: 760px) {
+  .cmp-table, .cmp-table thead, .cmp-table tbody { display: block; width: 100%; }
+  .cmp-table tr { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); border-bottom: 1px solid var(--grid); padding: 6px 0; }
+  .cmp-table th, .cmp-table td { display: block; border: 0; padding: 2px 4px; text-align: center !important; white-space: normal; overflow-wrap: normal; word-break: normal; }
+  .cmp-table th:first-child, .cmp-table td:first-child { grid-column: 1 / -1; width: auto; text-align: left !important; font-size: 13px; padding-bottom: 2px; }
+  .cmp-table thead th:first-child { display: none; }
+  .cmp-table thead tr { position: sticky; top: 60px; background: var(--surface-1); z-index: 2; border-bottom: 2px solid var(--border); }
+  .cmp-table thead th { font-size: 13px; line-height: 1.25; }
+  .cmp-table td { font-size: 15px; font-variant-numeric: tabular-nums; }
+  .cmp-table .btn.small { margin: 6px auto 0; }
+}
