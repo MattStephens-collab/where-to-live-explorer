@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where-to-Live Explorer: compare U.S. cities by pay, rent and jobs</title>
+<meta name="description" content="Rank 393 U.S. metro areas by what matters to you: pay after rent in your field, job market strength, and home affordability. Built on free government data.">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f7f7f5;
+    --surface-1: #ffffff;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --border: #e2e2de;
+    --grid: #ececea;
+    --accent: #257de0;        /* categorical slot 1 */
+    --muted-mark: #c4c4c0;
+    --good: #008a17;
+    --bad: #c8332f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #121212;
+      --surface-1: #191919;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --border: #2e2e2e;
+      --grid: #262626;
+      --accent: #338ced;
+      --muted-mark: #4a4a4a;
+      --good: #3fbf55;
+      --bad: #ef6b6b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--text-primary); }
+  header, main, footer { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+  header { padding-top: 36px; }
+  h1 { font-size: 30px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 0 0 12px; }
+  .sub { color: var(--text-secondary); margin: 0 0 24px; max-width: 720px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+          padding: 20px; margin-bottom: 20px; }
+  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px 24px; }
+  label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; }
+  select, input[type=search] { width: 100%; padding: 8px 10px; border-radius: 8px;
+          border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); font: inherit; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .weight-val { float: right; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+  .hint { font-size: 12px; color: var(--text-secondary); margin-top: 8px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  th { font-size: 12px; font-weight: 600; color: var(--text-secondary); cursor: pointer; user-select: none; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  td:nth-child(2) { white-space: normal; min-width: 200px; }
+  tbody tr:hover { background: var(--bg); }
+  .score-bar { display: inline-block; height: 8px; border-radius: 4px; background: var(--accent);
+               vertical-align: middle; margin-left: 8px; }
+  .table-wrap { overflow-x: auto; }
+  .more { margin-top: 12px; background: none; border: 1px solid var(--border); color: var(--text-primary);
+          padding: 8px 14px; border-radius: 8px; cursor: pointer; font: inherit; }
+  .down { color: var(--good); } .up { color: var(--bad); }
+  #chart { width: 100%; height: 420px; display: block; }
+  .axis text { fill: var(--text-secondary); font-size: 12px; }
+  .axis line, .axis path { stroke: var(--grid); }
+  .tooltip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+             border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px;
+             box-shadow: 0 4px 16px rgba(0,0,0,.12); display: none; max-width: 260px; }
+  .legend { font-size: 13px; color: var(--text-secondary); display: flex; gap: 18px; margin-bottom: 8px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  footer { color: var(--text-secondary); font-size: 13px; padding-bottom: 40px; }
+  footer a, .card a { color: var(--accent); }
+  ul.caveats { margin: 0; padding-left: 18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Where-to-Live Explorer</h1>
+  <p class="sub">Rank 393 U.S. metro areas by what matters to you: how far your paycheck goes after rent,
+    how strong the local job market is, and whether you could ever afford a home. All data is free and public,
+    from the U.S. Census Bureau and the Bureau of Labor Statistics.</p>
+</header>
+
+<main>
+  <section class="card" aria-label="Your priorities">
+    <div class="controls">
+      <div>
+        <label for="job">Your job</label>
+        <select id="job">
+          <option value="wage_all_jobs">All jobs (median)</option>
+          <option value="wage_computer_systems_analyst" selected>Computer systems analyst</option>
+          <option value="wage_it_support">IT support specialist</option>
+          <option value="wage_data_scientist">Data scientist</option>
+          <option value="wage_management_analyst">Management analyst</option>
+          <option value="wage_sysadmin">Network / systems administrator</option>
+        </select>
+      </div>
+      <div>
+        <label for="minpop">City size</label>
+        <select id="minpop">
+          <option value="0">All metros</option>
+          <option value="250000">250K+ people</option>
+          <option value="1000000" selected>1M+ people</option>
+          <option value="3000000">3M+ people</option>
+        </select>
+      </div>
+      <div>
+        <label for="search">Find a metro</label>
+        <input id="search" type="search" placeholder="e.g. Denver or TX">
+      </div>
+    </div>
+    <div class="controls" style="margin-top:18px">
+      <div><label for="w-pay">Pay after rent <span class="weight-val" id="v-pay"></span></label>
+        <input id="w-pay" type="range" min="0" max="100" value="40"></div>
+      <div><label for="w-jobs">Low unemployment <span class="weight-val" id="v-jobs"></span></label>
+        <input id="w-jobs" type="range" min="0" max="100" value="25"></div>
+      <div><label for="w-trend">Improving job market <span class="weight-val" id="v-trend"></span></label>
+        <input id="w-trend" type="range" min="0" max="100" value="10"></div>
+      <div><label for="w-homes">Affordable homes <span class="weight-val" id="v-homes"></span></label>
+        <input id="w-homes" type="range" min="0" max="100" value="25"></div>
+    </div>
+    <p class="hint">Slide to set how much each factor matters. Each metro gets a 0–100 score per factor
+      (its percentile among the metros shown), and the fit score is the weighted average.</p>
+  </section>
+
+  <section class="card" aria-label="Ranking">
+    <h2 id="rank-title">Best fit</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th data-k="rank">#</th><th data-k="name">Metro area</th><th data-k="fit">Fit score</th>
+          <th data-k="salary">Median salary</th><th data-k="median_gross_rent">Median rent / mo</th>
+          <th data-k="pay_after_rent">Pay after rent</th><th data-k="unemployment_12mo_avg">Unemployment</th>
+          <th data-k="unemployment_change_1yr">1-yr change</th><th data-k="home_price_to_income">Home price ÷ income</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <button class="more" id="more">Show all</button>
+  </section>
+
+  <section class="card" aria-label="Chart">
+    <h2>Salary vs. rent</h2>
+    <div class="legend"><span><span class="dot" style="background:var(--accent)"></span>Top 10 fit</span>
+      <span><span class="dot" style="background:var(--muted-mark)"></span>Other metros</span></div>
+    <svg id="chart" role="img" aria-label="Scatter plot of median salary versus median rent for each metro"></svg>
+    <p class="hint">Points toward the upper-left mean more pay for less rent. Hover over a point for details.</p>
+  </section>
+
+  <section class="card">
+    <h2>Read before you pack</h2>
+    <ul class="caveats">
+      <li><b>Pay after rent</b> = median salary − 12 × median monthly rent. It ignores taxes and other costs. It's a comparison, not a budget.</li>
+      <li>Rent, income and home values are <span id="src-acs"></span> Census survey averages, so today's rents are likely higher.
+        Wages are BLS <span id="src-wage"></span>. Unemployment is a 12-month average through <span id="src-unemp"></span>.</li>
+      <li>Medians hide a lot: neighborhoods within a metro vary widely. BLS doesn't publish some wages for small metros, and those metros are left out of that job's ranking.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p>Data: <a href="https://www.census.gov/data/developers/data-sets/acs-5year.html">U.S. Census Bureau ACS 5-year</a>,
+    <a href="https://www.bls.gov/oes/">BLS Occupational Employment and Wage Statistics</a>,
+    <a href="https://www.bls.gov/lau/">BLS Local Area Unemployment Statistics</a>.
+    Refreshed monthly · data file generated <span id="generated"></span>.
+    <a href="https://github.com/MattStephens-collab/where-to-live-explorer">Source code on GitHub</a>.</p>
+</footer>
+
+<div class="tooltip" id="tip"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt$ = v => v == null ? "–" : "$" + Math.round(v).toLocaleString();
+const fmtPct = v => v == null ? "–" : v.toFixed(1) + "%";
+let DATA = [], showAll = false, sortKey = "fit", sortDir = -1;
+
+// Percentile rank (0-100), matching pandas rank(pct=True): ties share their average rank.
+function percentile(rows, key, higherIsBetter) {
+  const vals = rows.map(r => r[key]);
+  const sorted = [...vals].sort((a, b) => higherIsBetter ? a - b : b - a);
+  const n = vals.length, avgRank = new Map();
+  for (let i = 0; i < n;) {
+    let j = i; while (j + 1 < n && sorted[j + 1] === sorted[i]) j++;
+    avgRank.set(sorted[i], ((i + 1) + (j + 1)) / 2); i = j + 1;
+  }
+  return vals.map(v => Math.round(avgRank.get(v) / n * 1000) / 10);
+}
+
+function compute() {
+  const job = $("job").value, minPop = +$("minpop").value;
+  const w = { pay: +$("w-pay").value, jobs: +$("w-jobs").value, trend: +$("w-trend").value, homes: +$("w-homes").value };
+  ["pay","jobs","trend","homes"].forEach(k => $("v-" + k).textContent = w[k]);
+  const rows = DATA.filter(m => m.population >= minPop && m[job] != null
+                         && m.unemployment_change_1yr != null && m.unemployment_12mo_avg != null)
+                   .map(m => ({ ...m, salary: m[job], pay_after_rent: m[job] - m.median_gross_rent * 12 }));
+  const s = {
+    pay: percentile(rows, "pay_after_rent", true),
+    jobs: percentile(rows, "unemployment_12mo_avg", false),
+    trend: percentile(rows, "unemployment_change_1yr", false),
+    homes: percentile(rows, "home_price_to_income", false),
+  };
+  const total = w.pay + w.jobs + w.trend + w.homes || 1;
+  rows.forEach((r, i) => {
+    r.fit = Math.round((s.pay[i]*w.pay + s.jobs[i]*w.jobs + s.trend[i]*w.trend + s.homes[i]*w.homes) / total * 10) / 10;
+  });
+  [...rows].sort((a, b) => b.fit - a.fit).forEach((r, i) => r.rank = i + 1);
+  return rows;
+}
+
+function render() {
+  const rows = compute();
+  const q = $("search").value.trim().toLowerCase();
+  let shown = rows.filter(r => !q || r.name.toLowerCase().includes(q));
+  shown.sort((a, b) => {
+    const x = a[sortKey], y = b[sortKey];
+    if (typeof x === "string") return sortDir * x.localeCompare(y);
+    return sortDir * ((x ?? -Infinity) - (y ?? -Infinity));
+  });
+  const total = shown.length;
+  if (!showAll && !q) shown = shown.slice(0, 15);
+  $("more").style.display = (q || total <= 15) ? "none" : "";
+  $("more").textContent = showAll ? "Show top 15" : `Show all ${total}`;
+  $("rank-title").textContent = `Best fit for a ${$("job").selectedOptions[0].text.toLowerCase()} · ${rows.length} metros`;
+  $("rows").innerHTML = shown.map(r => {
+    const ch = r.unemployment_change_1yr;
+    const chCls = ch < 0 ? "down" : ch > 0 ? "up" : "";
+    return `<tr><td>${r.rank}</td><td>${r.name}</td>
+      <td>${r.fit.toFixed(1)}<span class="score-bar" style="width:${r.fit * 0.6}px"></span></td>
+      <td>${fmt$(r.salary)}</td><td>${fmt$(r.median_gross_rent)}</td><td>${fmt$(r.pay_after_rent)}</td>
+      <td>${fmtPct(r.unemployment_12mo_avg)}</td>
+      <td class="${chCls}">${ch == null ? "–" : (ch > 0 ? "▲ +" : ch < 0 ? "▼ " : "") + ch.toFixed(2)}</td>
+      <td>${r.home_price_to_income?.toFixed(1) ?? "–"}×</td></tr>`;
+  }).join("");
+  drawChart(rows);
+}
+
+function niceTicks(min, max, count) {
+  const step0 = (max - min) / count, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0);
+  const ticks = []; for (let v = Math.ceil(min / step) * step; v <= max; v += step) ticks.push(v);
+  return ticks;
+}
+
+function drawChart(rows) {
+  const svg = $("chart"), W = svg.clientWidth, H = svg.clientHeight;
+  const m = { t: 10, r: 16, b: 44, l: 72 };
+  const xs = rows.map(r => r.median_gross_rent), ys = rows.map(r => r.salary);
+  const x0 = Math.min(...xs) * 0.95, x1 = Math.max(...xs) * 1.03, y0 = Math.min(...ys) * 0.95, y1 = Math.max(...ys) * 1.03;
+  const X = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r);
+  const Y = v => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b);
+  let g = `<g class="axis">`;
+  niceTicks(y0, y1, 5).forEach(v => g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">$${Math.round(v / 1000)}K</text>`);
+  niceTicks(x0, x1, 6).forEach(v => g += `<text x="${X(v)}" y="${H - m.b + 18}" text-anchor="middle">$${v.toLocaleString()}</text>`);
+  g += `<text x="${(m.l + W - m.r) / 2}" y="${H - 6}" text-anchor="middle">Median rent per month</text>`;
+  g += `<text transform="translate(14 ${(m.t + H - m.b) / 2}) rotate(-90)" text-anchor="middle">Median salary</text></g>`;
+  const ordered = [...rows].sort((a, b) => b.rank - a.rank); // top ranks drawn last (on top)
+  const dots = ordered.map(r => {
+    const top = r.rank <= 10;
+    return `<circle cx="${X(r.median_gross_rent)}" cy="${Y(r.salary)}" r="${top ? 6 : 4.5}"
+      fill="var(${top ? "--accent" : "--muted-mark"})" stroke="var(--surface-1)" stroke-width="2"
+      data-c="${r.cbsa_code}"/>`;
+  }).join("");
+  // Label the top 3. If a label would overlap one already placed, put it on the left of its dot.
+  const placed = [];
+  const labels = rows.filter(r => r.rank <= 3).map(r => {
+    const cx = X(r.median_gross_rent), y = Y(r.salary) + 4;
+    const clash = placed.some(p => Math.abs(p.y - y) < 15 && Math.abs(p.cx - cx) < 100);
+    placed.push({ cx, y });
+    const x = clash ? cx - 10 : cx + 10, anchor = clash ? "end" : "start";
+    return `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="12" fill="var(--text-primary)"
+      paint-order="stroke" stroke="var(--surface-1)" stroke-width="3">${r.name.split(/[-,]/)[0]}</text>`;
+  }).join("");
+  svg.innerHTML = g + dots + labels;
+  const byCode = Object.fromEntries(rows.map(r => [r.cbsa_code, r]));
+  svg.querySelectorAll("circle").forEach(c => {
+    c.addEventListener("mousemove", e => {
+      const r = byCode[c.dataset.c], tip = $("tip");
+      tip.innerHTML = `<b>${r.name}</b><br>#${r.rank} · fit ${r.fit.toFixed(1)}<br>Salary ${fmt$(r.salary)}<br>Rent ${fmt$(r.median_gross_rent)}/mo<br>Pay after rent ${fmt$(r.pay_after_rent)}`;
+      tip.style.display = "block"; tip.style.left = (e.clientX + 14) + "px"; tip.style.top = (e.clientY + 14) + "px";
+    });
+    c.addEventListener("mouseleave", () => $("tip").style.display = "none");
+  });
+}
+
+document.querySelectorAll("th[data-k]").forEach(th => th.addEventListener("click", () => {
+  const k = th.dataset.k;
+  if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = (k === "rank" || k === "name") ? 1 : -1; }
+  render();
+}));
+["job","minpop","w-pay","w-jobs","w-trend","w-homes","search"].forEach(id => $(id).addEventListener("input", render));
+$("more").addEventListener("click", () => { showAll = !showAll; render(); });
+window.addEventListener("resize", render);
+
+fetch("data/metros.json").then(r => r.json()).then(d => {
+  DATA = d.metros;
+  $("generated").textContent = d.generated;
+  $("src-acs").textContent = d.sources.census_acs_5yr;
+  $("src-wage").textContent = d.sources.bls_wages;
+  $("src-unemp").textContent = d.sources.bls_unemployment_through;
+  render();
+});
+</script>
+</body>
+</html>
