@@ -6,7 +6,7 @@ Usage (from the project folder):
 """
 import sys
 
-from pipeline import bls, census, hud, oews, taxes
+from pipeline import bea, bls, census, hud, oews, taxes
 from pipeline.db import connect, log_run, now_utc
 
 
@@ -37,6 +37,7 @@ def main():
     ok &= run_step(conn, "bls_unemployment", lambda: bls.load_unemployment(conn, metros))
     ok &= run_step(conn, "oews_wages", lambda: oews.run(conn))
     ok &= run_step(conn, "hud_fair_market_rents", lambda: hud.run(conn))
+    ok &= run_step(conn, "bea_price_parities", lambda: bea.run(conn))
     ok &= run_step(conn, "take_home_pay", lambda: taxes.run(conn))
     conn.close()
     sys.exit(0 if ok else 1)

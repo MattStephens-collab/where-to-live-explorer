@@ -48,6 +48,34 @@ const MEASURES = {
   unemployment_12mo_avg: { label: "Unemployment rate", high: false, fmt: (v) => pct(v) },
   unemployment_change_1yr: { label: "Unemployment change, 1 yr", high: false, fmt: pts },
   home_price_to_income: { label: "Home price ÷ income", high: false, fmt: ratio },
+  taxes: { label: "Total taxes", high: false, fmt: money, unit: "/yr" },
+  take_home_real: { label: "Take-home at U.S.-average prices", high: true, fmt: money, unit: "/yr" },
+  rpp_all: { label: "Prices vs. U.S. average", high: false, fmt: (v) => rppText(v) },
+};
+// When several measures are picked, cities are ordered by their average place across them.
+const AVG = { label: "Average place", high: false, fmt: (v) => (v == null ? "—" : v.toFixed(1)) };
+const SHORT = {
+  left: "money left", take_home: "take-home", salary: "pay", rent_pct: "rent share", rent: "rent",
+  employment: "jobs", unemployment_12mo_avg: "unemployment", unemployment_change_1yr: "job trend",
+  home_price_to_income: "home prices", taxes: "taxes", take_home_real: "take-home at U.S. prices", rpp_all: "prices",
+};
+function rppText(v) {
+  if (v == null) return "—";
+  const d = v - 100;
+  return Math.abs(d) < 0.5 ? "U.S. average" : `${Math.abs(d).toFixed(0)}% ${d > 0 ? "above" : "below"}`;
+}
+// Must-have limits: real thresholds, each a drop-down. A city must pass all of them to be ranked.
+const LIMITS = {
+  jobs: { label: "Jobs in your field", get: (r) => r.employment, test: (v, t) => v != null && v >= t,
+          opts: [[0, "Any number"], [100, "100+ (default)"], [500, "500+"], [1000, "1,000+"], [5000, "5,000+"]], def: 100 },
+  unemp: { label: "Unemployment rate", get: (r) => r.unemployment_12mo_avg, test: (v, t) => v != null && v < t,
+           opts: [[0, "Any"], [3.5, "Under 3.5%"], [4, "Under 4%"], [4.5, "Under 4.5%"], [5, "Under 5%"]], def: 0 },
+  rentpct: { label: "Rent as % of take-home", get: (r) => r.rent_pct, test: (v, t) => v != null && v < t,
+             opts: [[0, "Any"], [15, "Under 15%"], [20, "Under 20%"], [25, "Under 25%"], [30, "Under 30%"]], def: 0 },
+  hpi: { label: "Home price ÷ income", get: (r) => r.home_price_to_income, test: (v, t) => v != null && v < t,
+         opts: [[0, "Any"], [3, "Under 3×"], [4, "Under 4×"], [5, "Under 5×"]], def: 0 },
+  rpp: { label: "Prices vs. U.S. average", get: (r) => r.rpp_all, test: (v, t) => v != null && v <= t,
+         opts: [[0, "Any"], [95, "5%+ below average"], [100, "At or below average"], [105, "Up to 5% above"], [110, "Up to 10% above"]], def: 0 },
 };
 // Table columns that map onto a value in a row.
 const COLUMN_VALUE = {
@@ -55,21 +83,27 @@ const COLUMN_VALUE = {
   take_home: (r) => r.take_home, rent_yearly: (r) => r.rent_yearly, left: (r) => r.left, rent_pct: (r) => r.rent_pct,
   employment: (r) => r.employment, unemployment_12mo_avg: (r) => r.unemployment_12mo_avg,
   unemployment_change_1yr: (r) => r.unemployment_change_1yr, home_price_to_income: (r) => r.home_price_to_income,
+  rpp_all: (r) => r.rpp_all, take_home_real: (r) => r.take_home_real,
 };
+// Which table column shows each measure.
+const MEASURE_COL = { rent: "rent_yearly" };
+const COL_MEASURE = { rent_yearly: "rent" };
 
 // ---------- state (mirrored in the URL so any view can be shared) ----------
 const state = {
   job: DEFAULT_JOB, group: "", hh: "single", pay: "median", salary: null,
-  rankby: "left", rentsrc: "fmr1", minpop: 1000000, q: "", citytax: true,
-  view: "list", sort: null, dir: null, cmp: [], showAll: false, city: null,
+  ranks: ["left"], rentsrc: "auto", minpop: 1000000, q: "", citytax: true,
+  limits: Object.fromEntries(Object.entries(LIMITS).map(([k, L]) => [k, L.def])),
+  view: "list", cmp: [], showAll: false, city: null,
 };
 function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
   if (p.has("job")) state.job = p.get("job");
   if (["single", "couple1", "couple2"].includes(p.get("hh"))) state.hh = p.get("hh");
   if (p.has("salary")) { const s = parseMoney(p.get("salary")); if (s) { state.salary = s; state.pay = "mine"; } }
-  if (p.has("rank") && MEASURES[p.get("rank")]) state.rankby = p.get("rank");
-  if (["fmr1", "fmr2", "census"].includes(p.get("rent"))) state.rentsrc = p.get("rent");
+  if (p.has("rank")) { const r = p.get("rank").split(",").filter((k) => MEASURES[k]).slice(0, 4); if (r.length) state.ranks = [...new Set(r)]; }
+  if (["auto", "fmr1", "fmr2", "census"].includes(p.get("rent"))) state.rentsrc = p.get("rent");
+  for (const k of Object.keys(LIMITS)) if (p.has("min_" + k)) state.limits[k] = +p.get("min_" + k) || 0;
   if (p.has("pop")) state.minpop = +p.get("pop") || 0;
   if (p.has("q")) state.q = p.get("q");
   if (p.get("citytax") === "0") state.citytax = false;
@@ -82,8 +116,9 @@ function writeHash() {
   if (state.job !== DEFAULT_JOB) p.set("job", state.job);
   if (state.hh !== "single") p.set("hh", state.hh);
   if (state.pay === "mine" && state.salary) p.set("salary", state.salary);
-  if (state.rankby !== "left") p.set("rank", state.rankby);
-  if (state.rentsrc !== "fmr1") p.set("rent", state.rentsrc);
+  if (state.ranks.join() !== "left") p.set("rank", state.ranks.join(","));
+  if (state.rentsrc !== "auto") p.set("rent", state.rentsrc);
+  for (const [k, L] of Object.entries(LIMITS)) if (state.limits[k] !== L.def) p.set("min_" + k, state.limits[k]);
   if (state.minpop !== 1000000) p.set("pop", state.minpop);
   if (state.q) p.set("q", state.q);
   if (!state.citytax) p.set("citytax", "0");
@@ -145,11 +180,17 @@ function taxesFor(metro, gross) {
 }
 
 // ---------- the numbers for every metro ----------
+// "auto" = 1 bedroom for one person, 2 bedrooms for a couple.
+function rentKind() {
+  return state.rentsrc === "auto" ? (state.hh === "single" ? "fmr1" : "fmr2") : state.rentsrc;
+}
 function rentMonthly(m) {
-  return state.rentsrc === "fmr2" ? m.fmr_2br : state.rentsrc === "census" ? m.median_gross_rent : m.fmr_1br;
+  const k = rentKind();
+  return k === "fmr2" ? m.fmr_2br : k === "census" ? m.median_gross_rent : m.fmr_1br;
 }
 function rentLabel() {
-  return state.rentsrc === "fmr2" ? "2-bedroom Fair Market Rent" : state.rentsrc === "census" ? "Census median rent" : "1-bedroom Fair Market Rent";
+  const k = rentKind();
+  return k === "fmr2" ? "2-bedroom Fair Market Rent" : k === "census" ? "Census median rent" : "1-bedroom Fair Market Rent";
 }
 let JOB = null; // current job file
 function computeRows() {
@@ -170,25 +211,51 @@ function computeRows() {
     return {
       ...m, metro: m, median, topCoded: w ? !!w[iTop] : false, p25: w ? w[i25] : null, p75: w ? w[i75] : null,
       lq: w ? w[iLQ] : null, employment: w ? w[iEmp] : null, salary, tax, taxes: tax ? tax.total : null,
-      take_home, rent, rent_yearly, left, rent_pct: take_home > 0 && rent_yearly != null ? (rent_yearly / take_home) * 100 : null,
+      take_home, rent, rent_yearly, left,
+      // BEA's price index covers rent too, so it adjusts take-home pay (not money left after rent).
+      take_home_real: take_home != null && m.rpp_all ? (take_home * 100) / m.rpp_all : null, rent_pct: take_home > 0 && rent_yearly != null ? (rent_yearly / take_home) * 100 : null,
     };
   });
 }
-function measureOf(r, key) { return key === "rent" ? r.rent : r[key]; }
+function measureOf(r, key) { return key === "rent" ? r.rent : key === "avg_place" ? r.avg_place : r[key]; }
+function isMulti() { return state.ranks.length > 1; }
+function primaryMeasure() { return isMulti() ? AVG : MEASURES[state.ranks[0]]; }
+function passesLimits(r) {
+  return Object.entries(LIMITS).every(([k, L]) => !state.limits[k] || L.test(L.get(r), state.limits[k]));
+}
+// Place of every city on each chosen measure (1 = best), then order by the one measure,
+// or by the average of the places when several are chosen. Ties go to the bigger metro.
 function rankRows(rows) {
-  const key = state.rankby, high = MEASURES[key].high;
-  const has = rows.filter((r) => measureOf(r, key) != null), missing = rows.filter((r) => measureOf(r, key) == null);
-  has.sort((a, b) => (high ? measureOf(b, key) - measureOf(a, key) : measureOf(a, key) - measureOf(b, key)) || b.population - a.population);
+  for (const key of state.ranks) {
+    const high = MEASURES[key].high;
+    const has = rows.filter((r) => measureOf(r, key) != null)
+      .sort((a, b) => (high ? measureOf(b, key) - measureOf(a, key) : measureOf(a, key) - measureOf(b, key)) || b.population - a.population);
+    rows.forEach((r) => ((r.places ||= {})[key] = null));
+    has.forEach((r, i) => (r.places[key] = i + 1));
+  }
+  rows.forEach((r) => {
+    const p = state.ranks.map((k) => r.places[k]);
+    r.avg_place = p.every((x) => x != null) ? p.reduce((a, b) => a + b, 0) / p.length : null;
+  });
+  const sortKey = isMulti() ? "avg_place" : state.ranks[0];
+  const high = isMulti() ? false : MEASURES[sortKey].high;
+  const has = rows.filter((r) => measureOf(r, sortKey) != null), missing = rows.filter((r) => measureOf(r, sortKey) == null);
+  has.sort((a, b) => (high ? measureOf(b, sortKey) - measureOf(a, sortKey) : measureOf(a, sortKey) - measureOf(b, sortKey))
+    || (a.places[state.ranks[0]] ?? 1e9) - (b.places[state.ranks[0]] ?? 1e9) || b.population - a.population);
   has.forEach((r, i) => (r.rank = i + 1));
   missing.forEach((r) => (r.rank = null));
   return has.concat(missing);
 }
-// Rank among the metros of the chosen size; the search box then only hides rows, so ranks don't change as you type.
+// Rank among metros of the chosen size that pass every must-have.
+// The search box then only hides rows, so ranks don't change as you type.
+let PASSING = 0, SIZED = 0;
 function visibleRows(all) {
   const q = state.q.trim().toLowerCase();
-  all.forEach((r) => (r.rank = null));
-  const sized = rankRows(all.filter((r) => r.population >= state.minpop));
-  return sized.filter((r) => !q || r.name.toLowerCase().includes(q));
+  all.forEach((r) => { r.rank = null; r.places = {}; r.avg_place = null; });
+  const sized = all.filter((r) => r.population >= state.minpop);
+  const passing = sized.filter(passesLimits);
+  SIZED = sized.length; PASSING = passing.length;
+  return rankRows(passing).filter((r) => !q || r.name.toLowerCase().includes(q));
 }
 let ROWS = [], VISIBLE = [];
 
@@ -211,6 +278,17 @@ function fillJobs() {
   const j = OCC.jobs.find((x) => x.code === state.job);
   $("#job-meta").textContent = j ? `${num(j.us_employment)} people do this job in the U.S. · pay published in ${j.metros_with_pay} metros` : "";
 }
+function fillLimits() {
+  $("#limits").innerHTML = Object.entries(LIMITS).map(([k, L]) => `<label class="limit"><span>${esc(L.label)}</span>
+    <select id="lim-${k}" data-lim="${k}">${L.opts.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join("")}</select></label>`).join("");
+}
+function renderAlso() {
+  const primary = state.ranks[0];
+  $("#also").innerHTML = Object.keys(MEASURES).filter((k) => k !== primary).map((k) => {
+    const on = state.ranks.includes(k);
+    return `<button type="button" class="chip${on ? " on" : ""}" data-also="${k}" aria-pressed="${on}">${on ? "✓ " : ""}${esc(SHORT[k])}</button>`;
+  }).join("");
+}
 function setSeg(id, value) {
   document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === value)));
 }
@@ -223,7 +301,12 @@ function syncControls() {
   $("#salary").setAttribute("aria-label", state.hh === "single" ? "Your yearly pay before taxes" : "Your household's yearly pay before taxes");
   $("#salary").placeholder = state.hh === "couple2" ? "e.g. 150,000 combined" : "e.g. 85,000";
   $("#salary-hint").textContent = salaryHint();
-  $("#rankby").value = state.rankby;
+  $("#rankby").value = state.ranks[0];
+  renderAlso();
+  Object.keys(LIMITS).forEach((k) => ($("#lim-" + k).value = String(state.limits[k])));
+  const nLim = Object.entries(LIMITS).filter(([k, L]) => state.limits[k] && !(k === "jobs" && L.def === state.limits[k])).length;
+  $("#limits-hint").textContent = `${PASSING} of ${SIZED} metro areas pass.` + (state.limits.jobs ? " Jobs counts come from BLS for the job you picked." : "");
+  $("#rank-note").textContent = " · " + state.ranks.map((k) => SHORT[k]).join(" + ") + (nLim ? ` · ${nLim} must-have${nLim > 1 ? "s" : ""}` : "");
   $("#rentsrc").value = state.rentsrc;
   $("#minpop").value = String(state.minpop);
   if (document.activeElement !== $("#search")) $("#search").value = state.q;
@@ -246,56 +329,56 @@ function cmpButton(code) {
   return `<button class="cmp-btn${on ? " on" : ""}" data-cmp="${code}" aria-pressed="${on}" aria-label="${on ? "Remove from" : "Add to"} compare" title="${on ? "Remove from" : "Add to"} compare">${on ? "★" : "☆"}</button>`;
 }
 function payCell(r) { return r.topCoded && state.pay === "median" ? "≥" + money(r.salary) : money(r.salary); }
+function placesText(r) {
+  return state.ranks.map((k) => `#${r.places[k] ?? "—"} ${SHORT[k]}`).join(" · ");
+}
 function renderList() {
   const jobName = jobLabel();
-  const M = MEASURES[state.rankby];
-  $("#rank-title").textContent = `Ranked by ${M.label.toLowerCase()}`;
+  const M = primaryMeasure();
+  $("#rank-title").textContent = isMulti() ? `Ranked by average place: ${state.ranks.map((k) => SHORT[k]).join(", ")}` : `Ranked by ${M.label.toLowerCase()}`;
   const popText = state.minpop ? $("#minpop").selectedOptions[0].textContent : "all sizes";
-  $("#rank-summary").textContent = `${VISIBLE.length} metro areas (${popText}) · ${jobName}`;
+  $("#rank-summary").textContent = `${PASSING} of ${SIZED} metro areas (${popText}) · ${jobName}`;
 
-  let rows = VISIBLE.slice();
-  if (state.sort && state.sort !== "rank") {
-    const f = COLUMN_VALUE[state.sort], dir = state.dir === "asc" ? 1 : -1;
-    rows.sort((a, b) => {
-      const x = f(a), y = f(b);
-      if (x == null) return 1; if (y == null) return -1;
-      return (typeof x === "string" ? x.localeCompare(y) : x - y) * dir;
-    });
-  }
+  const rows = VISIBLE;
   const shown = state.showAll ? rows : rows.slice(0, SHOW_FIRST);
+  const keyCols = state.ranks.map((k) => MEASURE_COL[k] || k);
   document.querySelectorAll("thead th[data-k]").forEach((th) => {
-    const k = th.dataset.k, sorted = (state.sort || "rank") === k;
-    th.classList.toggle("sorted", sorted);
-    th.setAttribute("aria-sort", sorted ? (state.dir === "asc" || (!state.sort) ? "ascending" : "descending") : "none");
+    const sorted = !isMulti() && keyCols[0] === th.dataset.k;
+    th.classList.toggle("sorted", keyCols.includes(th.dataset.k));
+    th.setAttribute("aria-sort", sorted ? (MEASURES[state.ranks[0]].high ? "descending" : "ascending") : "none");
   });
-  const keyCol = state.rankby === "rent" ? "rent_yearly" : state.rankby;
+  const empty = `No metro areas pass. Loosen a must-have, pick a bigger area or clear the search.`;
   $("#rows").innerHTML = shown.map((r) => {
-    const td = (k, v, extra = "") => `<td class="${k === keyCol ? "key " : ""}${extra}">${v}</td>`;
+    const td = (k, v, extra = "") => `<td class="${keyCols.includes(k) ? "key " : ""}${extra}">${v}</td>`;
     return `<tr data-cbsa="${r.cbsa_code}">
-      ${td("rank", r.rank ?? "—")}<td>${esc(shortName(r.name))}</td>
+      ${td("rank", r.rank ?? "—")}<td>${esc(shortName(r.name))}${isMulti() ? `<span class="places">avg place ${AVG.fmt(r.avg_place)} · ${placesText(r)}</span>` : ""}</td>
       ${td("salary", payCell(r))}${td("taxes", money(r.taxes))}${td("take_home", money(r.take_home))}
       ${td("rent_yearly", money(r.rent_yearly))}${td("left", money(r.left))}${td("rent_pct", pct(r.rent_pct, 0))}
       ${td("employment", num(r.employment))}${td("unemployment_12mo_avg", pct(r.unemployment_12mo_avg))}
       ${td("unemployment_change_1yr", pts(r.unemployment_change_1yr), r.unemployment_change_1yr > 0 ? "up" : r.unemployment_change_1yr < 0 ? "down" : "")}
-      ${td("home_price_to_income", ratio(r.home_price_to_income))}<td>${cmpButton(r.cbsa_code)}</td></tr>`;
-  }).join("") || `<tr><td colspan="13" class="empty">No metro areas match. Try a bigger area or clear the search.</td></tr>`;
+      ${td("home_price_to_income", ratio(r.home_price_to_income))}${td("rpp_all", rppText(r.rpp_all))}<td>${cmpButton(r.cbsa_code)}</td></tr>`;
+  }).join("") || `<tr><td colspan="14" class="empty">${empty}</td></tr>`;
 
   $("#cards").innerHTML = shown.map((r) => {
-    const v = measureOf(r, state.rankby);
+    const k0 = state.ranks[0], M0 = MEASURES[k0];
+    const big = isMulti()
+      ? `${AVG.fmt(r.avg_place)} <small>average place</small>`
+      : `${M0.fmt(measureOf(r, k0))}${M0.unit ? `<small>${M0.unit}</small>` : ""} <small>${esc(M0.label.toLowerCase())}</small>`;
     return `<article class="mcard" data-cbsa="${r.cbsa_code}" tabindex="0">
       <div class="mcard-top"><span class="rank">${r.rank ? "#" + r.rank : "—"}</span>
         <span class="name">${esc(r.name)}</span>${cmpButton(r.cbsa_code)}</div>
-      <div class="big">${M.fmt(v)}${M.unit ? `<small>${M.unit}</small>` : ""} <small>${esc(M.label.toLowerCase())}</small></div>
+      <div class="big">${big}</div>
+      ${isMulti() ? `<p class="places card-places">${placesText(r)}</p>` : ""}
       <dl>
         <dt>Pay</dt><dd>${payCell(r)}</dd>
-        <dt>Taxes</dt><dd>${money(r.taxes)}</dd>
         <dt>Take-home</dt><dd>${money(r.take_home)}</dd>
         <dt>Rent</dt><dd>${money(r.rent)}/mo</dd>
         <dt>Left after rent</dt><dd>${money(r.left != null ? r.left / 12 : null)}/mo</dd>
         <dt>Unemployment</dt><dd>${pct(r.unemployment_12mo_avg)}</dd>
+        <dt>Prices vs. U.S.</dt><dd>${rppText(r.rpp_all)}</dd>
       </dl>
     </article>`;
-  }).join("") || `<p class="empty">No metro areas match. Try a bigger area or clear the search.</p>`;
+  }).join("") || `<p class="empty">${empty}</p>`;
 
   $("#more").classList.toggle("hidden", rows.length <= SHOW_FIRST);
   $("#more").textContent = state.showAll ? "Show top 25 only" : `Show all ${rows.length}`;
@@ -309,10 +392,10 @@ function jobLabel() {
 // ---------- map view ----------
 const SVGNS = "http://www.w3.org/2000/svg";
 function renderMap() {
-  const M = MEASURES[state.rankby];
+  const M = primaryMeasure(), key = isMulti() ? "avg_place" : state.ranks[0];
   $("#map-title").textContent = `Map: ${M.label.toLowerCase()}`;
   const rows = VISIBLE.filter((r) => MAP.points[r.cbsa_code]);
-  const vals = rows.map((r) => measureOf(r, state.rankby)).filter((v) => v != null).sort((a, b) => a - b);
+  const vals = rows.map((r) => measureOf(r, key)).filter((v) => v != null).sort((a, b) => a - b);
   // Quintile cut points from the real values of the metros shown.
   const q = [0.2, 0.4, 0.6, 0.8].map((p) => vals[Math.min(vals.length - 1, Math.floor(p * vals.length))]);
   const bucket = (v) => { let b = 0; while (b < 4 && v >= q[b]) b++; return M.high ? b : 4 - b; }; // 4 = best
@@ -337,7 +420,7 @@ function renderMap() {
   const wide = window.innerWidth >= 760;
   for (const r of sorted) {
     const [x, y] = MAP.points[r.cbsa_code];
-    const v = measureOf(r, state.rankby);
+    const v = measureOf(r, key);
     const c = document.createElementNS(SVGNS, "circle");
     c.setAttribute("cx", x); c.setAttribute("cy", y);
     c.setAttribute("r", ((wide ? 2.5 : 4) + Math.sqrt(r.population) / (wide ? 230 : 190)).toFixed(1));
@@ -389,6 +472,8 @@ function renderCompare() {
     ["City / county income tax", (r) => r.tax?.local, false, money],
     ["Social Security & Medicare", (r) => r.tax?.payroll, false, money],
     ["Take-home pay", (r) => r.take_home, true, money],
+    ["Take-home at U.S.-average prices", (r) => r.take_home_real, true, money],
+    ["Prices vs. U.S. average", (r) => r.rpp_all, false, rppText],
     [`Rent (${rentLabel().toLowerCase()}) per month`, (r) => r.rent, false, money],
     ["Left after taxes & rent, per year", (r) => r.left, true, money],
     ["Left after taxes & rent, per month", (r) => (r.left != null ? r.left / 12 : null), true, money],
@@ -473,6 +558,15 @@ async function openDetail(code) {
       <div class="stat"><b>${money(r.median_gross_rent)}</b><span>Census median rent / mo (${esc(META.sources.census_acs_5yr)})</span></div>
       <div class="stat"><b>${money(r.median_home_value)}</b><span>median home value · ${ratio(r.home_price_to_income)} household income</span></div>
     </div>
+    <h4>Cost of living <small class="muted">(BEA ${esc(String(META.sources.bea_rpp))}, U.S. = 100)</small></h4>
+    ${r.rpp_all ? `<div class="stats">
+      <div class="stat"><b>${r.rpp_all.toFixed(1)}</b><span>overall prices · ${rppText(r.rpp_all)}</span></div>
+      <div class="stat"><b>${money(r.take_home_real)}</b><span>take-home at U.S.-average prices</span></div>
+      <div class="stat"><b>${r.rpp_goods?.toFixed(1) ?? "—"}</b><span>goods</span></div>
+      <div class="stat"><b>${r.rpp_housing?.toFixed(1) ?? "—"}</b><span>rent</span></div>
+      <div class="stat"><b>${r.rpp_utilities?.toFixed(1) ?? "—"}</b><span>utilities</span></div>
+      <div class="stat"><b>${r.rpp_other?.toFixed(1) ?? "—"}</b><span>other services</span></div>
+    </div>` : `<p class="hint">BEA doesn't publish prices for this area.</p>`}
     <h4>Job market</h4>
     <div class="stats">
       <div class="stat"><b>${num(r.employment)}</b><span>people work this job here${r.lq ? ` · ${r.lq.toFixed(1)}× as common as the U.S. average` : ""}</span></div>
@@ -616,7 +710,12 @@ async function refresh({ reloadJob = false } = {}) {
 function wire() {
   $("#group").addEventListener("change", (e) => { state.group = e.target.value; fillJobs(); refresh({ reloadJob: true }); });
   $("#job").addEventListener("change", (e) => { state.job = e.target.value; fillJobs(); refresh({ reloadJob: true }); });
-  $("#household").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { state.hh = b.dataset.v; refresh(); } });
+  $("#household").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    state.hh = b.dataset.v;
+    refresh();
+    if (state.rentsrc === "auto") toast(`Rent now uses a ${state.hh === "single" ? "1-bedroom" : "2-bedroom"} apartment`);
+  });
   $("#paymode").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
     state.pay = b.dataset.v;
@@ -632,7 +731,22 @@ function wire() {
   });
   $("#salary").addEventListener("blur", (e) => { const v = parseMoney(e.target.value); if (v) e.target.value = v.toLocaleString("en-US"); });
   $("#salary").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
-  $("#rankby").addEventListener("change", (e) => { state.rankby = e.target.value; state.sort = null; state.dir = null; refresh(); });
+  $("#rankby").addEventListener("change", (e) => {
+    state.ranks = [e.target.value, ...state.ranks.slice(1).filter((k) => k !== e.target.value)];
+    refresh();
+  });
+  $("#also").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-also]"); if (!b) return;
+    const k = b.dataset.also, i = state.ranks.indexOf(k);
+    if (i > 0) state.ranks.splice(i, 1);
+    else if (state.ranks.length < 4) state.ranks.push(k);
+    else { toast("You can rank on up to 4 measures. Remove one first."); return; }
+    refresh();
+  });
+  $("#limits").addEventListener("change", (e) => {
+    const k = e.target.dataset.lim; if (!k) return;
+    state.limits[k] = +e.target.value; refresh();
+  });
   $("#rentsrc").addEventListener("change", (e) => { state.rentsrc = e.target.value; refresh(); });
   $("#minpop").addEventListener("change", (e) => { state.minpop = +e.target.value; refresh(); });
   let searchTimer;
@@ -641,13 +755,14 @@ function wire() {
 
   document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
   $("#more").addEventListener("click", () => { state.showAll = !state.showAll; renderList(); });
-  document.querySelectorAll("thead th[data-k]").forEach((th) => th.addEventListener("click", () => {
-    const k = th.dataset.k;
-    if ((state.sort || "rank") === k && k !== "rank") state.dir = state.dir === "asc" ? "desc" : "asc";
-    else { state.sort = k === "rank" ? null : k; state.dir = k === "name" ? "asc" : "desc"; }
-    renderList();
-  }));
-
+  // Tapping a column heading ranks by that column alone (best first), so # always matches the order.
+  document.querySelectorAll("thead th[data-k]").forEach((th) => {
+    const k = COL_MEASURE[th.dataset.k] || th.dataset.k;
+    if (!MEASURES[k]) return;
+    th.classList.add("sortable");
+    th.title = "Rank by this";
+    th.addEventListener("click", () => { state.ranks = [k]; refresh(); });
+  });
   // One click handler for the whole page: compare stars, rows, cards, map circles and job links.
   document.addEventListener("click", (e) => {
     const t = e.target;
@@ -680,8 +795,8 @@ function wire() {
     if (e.pointerType !== "mouse") return;
     const c = e.target.closest("circle"); if (!c) { hideTip(); return; }
     const r = ROWS.find((x) => x.cbsa_code === c.dataset.cbsa);
-    const M = MEASURES[state.rankby];
-    showTip(`<b>${esc(r.name)}</b><br>${esc(M.label)}: ${M.fmt(measureOf(r, state.rankby))}${r.rank ? `<br>Rank #${r.rank} of ${ROWS.filter((x) => x.rank).length}` : ""}`, e.clientX, e.clientY);
+    const M = primaryMeasure(), key = isMulti() ? "avg_place" : state.ranks[0];
+    showTip(`<b>${esc(r.name)}</b><br>${esc(M.label)}: ${M.fmt(measureOf(r, key))}${r.rank ? `<br>Rank #${r.rank} of ${PASSING}` : "<br>Doesn't pass your must-haves"}`, e.clientX, e.clientY);
   });
   $("#map").addEventListener("pointerleave", hideTip);
 
@@ -713,7 +828,7 @@ async function main() {
   $("#generated").textContent = META.generated;
   // On phones, keep the ranking settings folded so the results are closer to the top.
   if (window.innerWidth < 760) document.querySelector("details.more-settings").removeAttribute("open");
-  fillGroups(); fillJobs(); wire();
+  fillGroups(); fillJobs(); fillLimits(); wire();
   await refresh({ reloadJob: true });
   setView(state.view);
   if (state.city && BY_CODE[state.city]) openDetail(state.city);
