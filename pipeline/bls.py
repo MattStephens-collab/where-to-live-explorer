@@ -5,6 +5,7 @@ Two BLS programs are used:
   * OEWS (Occupational Employment and Wage Statistics): annual wages by metro and job
 Docs: https://www.bls.gov/developers/
 """
+import re
 from datetime import date
 
 import requests
@@ -70,17 +71,30 @@ def fetch_series(series_ids, start_year, end_year):
             else:
                 missing.append(series["seriesID"])
     if missing:
-        print(f"  BLS had no data for {len(missing)} of {len(series_ids)} series (normal for small metros)")
+        print(f"  BLS had no data for {len(missing)} of {len(series_ids)} series requested")
     return results
 
 
+def _states_in_name(name):
+    """'Davenport-Moline-Rock Island, IA-IL Metro Area' -> ['IA', 'IL']."""
+    match = re.search(r",\s*([A-Z]{2}(?:-[A-Z]{2})*)", name)
+    return match.group(1).split("-") if match else []
+
+
 def load_unemployment(conn, metros):
-    """metros: list of (cbsa_code, primary_state)."""
+    """metros: list of (cbsa_code, name).
+
+    BLS files a metro that spans several states under one of them, usually
+    the first one in its name, but not always (Davenport, IA-IL is filed
+    under Illinois). So we ask for every state in the name and keep
+    whichever one BLS has.
+    """
     end_year = date.today().year
     start_year = end_year - config.UNEMPLOYMENT_YEARS + 1
     id_to_cbsa = {
         unemployment_series_id(state, cbsa): cbsa
-        for cbsa, state in metros if state in STATE_FIPS
+        for cbsa, name in metros
+        for state in _states_in_name(name) if state in STATE_FIPS
     }
     data = fetch_series(list(id_to_cbsa), start_year, end_year)
     rows = []

@@ -28,7 +28,7 @@ def main():
     conn = connect()
     ok = run_step(conn, "census_metros", lambda: census.run(conn))
 
-    metros = conn.execute("SELECT cbsa_code, primary_state FROM metros").fetchall()
+    metros = conn.execute("SELECT cbsa_code, name FROM metros").fetchall()
     if not metros:
         print("No metros in the database yet, so the BLS steps are skipped.")
         sys.exit(1)

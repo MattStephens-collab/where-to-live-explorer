@@ -2,7 +2,7 @@
 
 Compare U.S. metro areas by what matters to you, including rent, pay in your field, and job market strength, using free government data.
 
-> **Status:** Stage 2 of 4 (data pipeline) in progress.
+> **Status:** Stage 2 of 4 (data pipeline) working; first full load done.
 
 ## Goal
 Help anyone weighing a move answer: *"Where would my paycheck go furthest, and where is my field hiring?"*
@@ -11,7 +11,7 @@ Help anyone weighing a move answer: *"Where would my paycheck go furthest, and w
 | Stage | What | Status |
 |---|---|---|
 | 1 | Set up repo and cloud development workflow | ✅ Done |
-| 2 | Automated pipeline: Census + BLS data → SQLite | 🔨 In progress |
+| 2 | Automated pipeline: Census + BLS data → SQLite | ✅ Done |
 | 3 | SQL/Python analysis and a "fit score" that ranks metros | ⏳ Planned |
 | 4 | Dashboard (Power BI + public web version) and write-up | ⏳ Planned |
 
@@ -43,6 +43,16 @@ BLS API ────┘
    ```
 4. Open `data/where_to_live.db` with [DB Browser for SQLite](https://sqlitebrowser.org/).
 
+## What's in the database (first run, December 2026)
+| Table | Rows | Coverage |
+|---|---|---|
+| `metros` | 393 | Every U.S. metro area, ACS 2020–2024 5-year estimates |
+| `unemployment` | ~13,000 | Monthly rate for all 393 metros, Jan 2024 – Oct 2026 |
+| `wages` | 2,210 | May 2025 median wage, 6 occupations; some small-metro values suppressed by BLS |
+
 ## Lessons learned
 *(Updated as the project goes.)*
-* My work laptop blocked developer tools, so I used a cloud-based workflow instead.
+* **Work around blocked tools without breaking policy.** My work laptop blocked developer tools, so I used a cloud-based workflow and reviewed changes on GitHub.
+* **Government APIs need keys now.** Both the Census and BLS APIs refused anonymous requests. Keys live in environment variables and GitHub secrets, never in the code.
+* **Data sources don't always agree on IDs.** BLS files some multi-state metros under a different state than the one listed first in the Census name (e.g. Davenport, IA-IL is filed under Illinois). The first run missed 2 metros; trying every state in the name fixed it.
+* **APIs have limits.** The BLS API serves only the latest year of wage data, so wage history builds up run by run.

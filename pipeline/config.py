@@ -59,5 +59,6 @@ OCCUPATIONS = {
 
 # How many years of monthly unemployment data to keep.
 UNEMPLOYMENT_YEARS = 3
-# How many years of annual wage data to request.
+# How many years of annual wage data to request. Note: the BLS API only
+# serves the most recent year of OEWS wages, so history builds up over time.
 WAGE_YEARS = 3
