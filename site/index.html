@@ -177,7 +177,7 @@
 </nav>
 
 <section class="card" id="view-list" aria-labelledby="rank-title">
-  <div class="rank-head"><h2 id="rank-title">Ranking</h2><span class="summary" id="rank-summary"></span></div>
+  <div class="rank-head"><h2 id="rank-title">Ranking</h2><span class="summary"><span id="rank-summary"></span> · <a href="#how" data-how>How these numbers work</a></span></div>
   <div class="table-wrap">
     <table class="compact" id="rank-table">
       <thead><tr>
@@ -226,8 +226,10 @@
     <li><b>Pay</b>: the median salary for your job in each metro (half earn more, half less), from BLS <span data-src="bls_wages"></span>. Or the salary you enter.</li>
     <li><b>Taxes</b>: <span data-src="tax_year"></span> federal income tax, state income tax, city/county income tax (where the main city has one) and Social Security &amp; Medicare.
       These assume the standard deduction and no children. Couples file jointly, and "2 incomes" means two earners with the same pay. Calculated with the open-source <a href="https://policyengine.org">PolicyEngine</a> tax model, with city rates from official city sources.</li>
-    <li><b>Rent</b>: HUD <span data-src="hud_fmr"></span> Fair Market Rent (what a typical, modest apartment rents for, including utilities), or the Census median rent for <span data-src="census_acs_5yr"></span>.</li>
+    <li><b>Rent</b>: HUD <span data-src="hud_fmr"></span> Fair Market Rent, including utilities. HUD sets it so that about 40% of standard apartments rented by recent movers cost less, so it's a modest, not a cheap or luxury, apartment. It covers the <b>whole metro area</b>, city and suburbs together. Single people get a 1-bedroom, couples a 2-bedroom. You can switch to the Census median rent for <span data-src="census_acs_5yr"></span>, which counts every renter, including people who signed their lease years ago, so it usually runs below what new renters pay. Each city's page also shows the Census median rent for the main city on its own.</li>
     <li><b>Cost of living</b>: BEA Regional Price Parities for <span data-src="bea_rpp"></span>, which compare each metro's prices for goods, rent, utilities and services with the U.S. average. "Take-home at U.S.-average prices" divides take-home pay by that index. It isn't applied to "money left after rent", because the index already includes rent.</li>
+    <li><b>Why "money left" grows faster than pay</b>: rent costs the same whatever you earn, so once rent is paid, every extra dollar after taxes is left over. Example: on $60,000 with $10,000 of taxes and $15,000 of rent, $35,000 is left. Double the pay to $120,000: taxes rise to about $30,000, rent stays $15,000, and $75,000 is left, more than twice as much.</li>
+    <li><b>Not counted</b>: food, transportation, health care, child care, debt and savings all come out of "money left". Food and health care prices are part of BEA's price index, shown as "Prices vs. U.S. average" and in "Take-home at U.S.-average prices".</li>
     <li><b>Ranking</b>: with one measure, cities are listed best to worst. With several, each city's place on each measure is averaged (equal weight), and ties go to the first measure. Must-haves remove cities first. The default needs at least 100 people in your job, because pay figures from a handful of workers are unreliable.</li>
     <li><b>Unemployment</b>: 12-month average through <span data-src="bls_unemployment_through"></span>. "1-yr change" compares it with the 12 months before.</li>
     <li>Not every job is published in every metro, and Puerto Rico has no tax figures. Medians hide a lot, because pay and rent vary by experience and neighborhood.</li>

@@ -407,3 +407,8 @@ tbody tr { transition: background .12s; }
 .btn { border-radius: 12px; box-shadow: var(--shadow-sm); }
 .btn.primary { box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 30%, transparent); }
 .mbar button { background: var(--accent); color: #fff; box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 35%, transparent); }
+
+/* Stat labels: a tighter line height (the small text inherited the big number's line spacing) */
+.stat span { display: block; line-height: 1.35; margin-top: 2px; }
+/* "How these numbers work" links land below the sticky tabs */
+#how { scroll-margin-top: 80px; }

@@ -19,6 +19,7 @@ from datetime import date
 
 import pandas as pd
 
+from pipeline.census import place_label
 from pipeline.config import ROOT
 from pipeline.db import connect
 from pipeline.taxes import load_grid, load_localities
@@ -68,6 +69,8 @@ def export_metros(conn, sources):
     for r in metros.to_dict("records"):
         rec = {k: clean(v) for k, v in r.items()}
         rec["unemployment_history"] = history.get(r["cbsa_code"], [])
+        # "Seattle city, Washington" -> "Seattle", for labels on the site
+        rec["main_city_name"] = place_label(r["main_city_name"]) if isinstance(r.get("main_city_name"), str) else None
         records.append(rec)
     write_json(OUT / "metros.json", {
         "generated": date.today().isoformat(),
