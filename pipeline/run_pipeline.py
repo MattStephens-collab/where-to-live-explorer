@@ -1,11 +1,12 @@
-"""Run the whole pipeline: Census first (it defines the list of metros), then BLS.
+"""Run the whole pipeline: Census first (it defines the list of metros), then
+BLS unemployment, BLS wages for every occupation, and take-home pay.
 
 Usage (from the project folder):
     python -m pipeline.run_pipeline
 """
 import sys
 
-from pipeline import bls, census
+from pipeline import bls, census, oews, taxes
 from pipeline.db import connect, log_run, now_utc
 
 
@@ -34,7 +35,8 @@ def main():
         sys.exit(1)
 
     ok &= run_step(conn, "bls_unemployment", lambda: bls.load_unemployment(conn, metros))
-    ok &= run_step(conn, "bls_wages", lambda: bls.load_wages(conn, metros))
+    ok &= run_step(conn, "oews_wages", lambda: oews.run(conn))
+    ok &= run_step(conn, "take_home_pay", lambda: taxes.run(conn))
     conn.close()
     sys.exit(0 if ok else 1)
 
