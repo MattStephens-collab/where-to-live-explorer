@@ -1,0 +1,20 @@
+/* Styles for the plain HTML job and city pages (analysis/build_pages.py) */
+.page { padding-top: 12px; }
+.crumbs { font-size: 14px; color: var(--text-secondary); padding: 8px 0 4px; }
+.page h1 { font-size: clamp(26px, 6vw, 34px); line-height: 1.15; margin: 10px 0 8px; letter-spacing: -0.02em; }
+.page h2 { font-size: 19px; margin: 28px 0 10px; }
+.lede { font-size: 17px; color: var(--text-secondary); max-width: 760px; }
+.lede b { color: var(--text-primary); }
+.page .btn.primary { text-decoration: none; margin: 6px 0 16px; }
+.ptable { font-size: 14px; }
+.ptable th { cursor: default; }
+.ptable td:first-child, .ptable th:first-child { text-align: left; }
+.ptable td a { text-decoration: none; }
+.linklist { columns: 2 260px; padding-left: 18px; font-size: 15px; }
+.linklist li { margin-bottom: 6px; break-inside: avoid; }
+.page .stats { margin: 8px 0; }
+.page footer { margin-top: 32px; }
+@media (max-width: 560px) {
+  .ptable .opt { display: none; }
+  .ptable td, .ptable th { padding: 8px 5px; white-space: normal; }
+}
