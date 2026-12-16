@@ -306,6 +306,8 @@ function syncControls() {
   Object.keys(LIMITS).forEach((k) => ($("#lim-" + k).value = String(state.limits[k])));
   const nLim = Object.entries(LIMITS).filter(([k, L]) => state.limits[k] && !(k === "jobs" && L.def === state.limits[k])).length;
   $("#limits-hint").textContent = `${PASSING} of ${SIZED} metro areas pass.` + (state.limits.jobs ? " Jobs counts come from BLS for the job you picked." : "");
+  $("#mbar-note").textContent = state.ranks.map((k) => SHORT[k]).join(" + ") + ` · ${PASSING} cities`;
+  $("#filters-done").textContent = PASSING ? `Show ${PASSING} cities` : "No cities pass. Loosen a must-have";
   $("#rank-note").textContent = " · " + state.ranks.map((k) => SHORT[k]).join(" + ") + (nLim ? ` · ${nLim} must-have${nLim > 1 ? "s" : ""}` : "");
   $("#rentsrc").value = state.rentsrc;
   $("#minpop").value = String(state.minpop);
@@ -581,7 +583,7 @@ async function openDetail(code) {
     </div>`;
   drawUnemployment(r);
   if (!dlg.open) { dlg.showModal(); document.documentElement.classList.add("locked"); }
-  dlg.querySelector(".sheet-body").scrollTop = 0;
+  dlg.scrollTop = 0;
 
   if (!detailCache.has(code)) detailCache.set(code, getJSON(`details/${code}.json`).catch(() => null));
   const d = await detailCache.get(code);
@@ -651,6 +653,25 @@ function closeDetail() {
   document.documentElement.classList.remove("locked");
   hideTip();
   if (state.city) { state.city = null; writeHash(); }
+}
+
+// ---------- phones: ranking settings live in a slide-up panel ----------
+const PHONE = "(max-width: 760px)";
+function placeFilters() {
+  const body = $("#rank-body"), phone = window.matchMedia(PHONE).matches;
+  const target = phone ? $("#filters-body") : $("#rank-settings");
+  if (body.parentElement !== target) target.append(body);
+  $("#rank-settings").classList.toggle("hidden", phone);
+  if (!phone && $("#filters").open) $("#filters").close();
+}
+function openFilters() {
+  $("#filters").showModal();
+  document.documentElement.classList.add("locked");
+  $("#filters").scrollTop = 0;
+}
+function closeFilters() {
+  if ($("#filters").open) $("#filters").close();
+  document.documentElement.classList.remove("locked");
 }
 
 // ---------- tooltip & toast ----------
@@ -800,6 +821,15 @@ function wire() {
   });
   $("#map").addEventListener("pointerleave", hideTip);
 
+  $("#open-filters").addEventListener("click", openFilters);
+  $("#filters-close").addEventListener("click", closeFilters);
+  $("#filters-done").addEventListener("click", () => {
+    closeFilters();
+    window.scrollTo({ top: $(".tabs").offsetTop, behavior: "smooth" });
+  });
+  $("#filters").addEventListener("cancel", (e) => { e.preventDefault(); closeFilters(); });
+  $("#filters").addEventListener("click", (e) => { if (e.target === $("#filters")) closeFilters(); });
+
   const dlg = $("#detail");
   $("#detail-close").addEventListener("click", closeDetail);
   dlg.addEventListener("cancel", (e) => { e.preventDefault(); closeDetail(); });
@@ -826,8 +856,8 @@ async function main() {
 
   document.querySelectorAll("[data-src]").forEach((s) => (s.textContent = META.sources[s.dataset.src] ?? ""));
   $("#generated").textContent = META.generated;
-  // On phones, keep the ranking settings folded so the results are closer to the top.
-  if (window.innerWidth < 760) document.querySelector("details.more-settings").removeAttribute("open");
+  placeFilters();
+  window.matchMedia(PHONE).addEventListener("change", placeFilters);
   fillGroups(); fillJobs(); fillLimits(); wire();
   await refresh({ reloadJob: true });
   setView(state.view);
