@@ -48,6 +48,7 @@ a { color: var(--accent); }
 .hero h1 { font-size: clamp(26px, 6vw, 36px); line-height: 1.15; margin: 0 0 6px; letter-spacing: -0.02em; }
 .hero p { margin: 0; color: var(--text-secondary); max-width: 640px; }
 .hero svg { width: 100%; max-width: 360px; height: auto; justify-self: center; }
+@media (max-width: 760px) { .hero svg, .hero-more { display: none; } } /* phones: get to the answer sooner */
 @media (min-width: 760px) { .hero { grid-template-columns: 1.4fr 1fr; padding: 32px 0 20px; } }
 .steps { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding: 0; list-style: none; }
 .steps li { background: var(--surface-1); border: 1px solid var(--border); border-radius: 999px;
@@ -327,3 +328,8 @@ dialog#filters::backdrop { background: rgba(0,0,0,.45); }
 .offer-result span { display: block; font-size: 13px; color: var(--text-secondary); }
 .offer-result b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
 .offer-result small { font-size: 13px; color: var(--text-secondary); }
+
+/* Desktop table: 5 extra columns are hidden until asked for, unless you rank by one */
+#rank-table.compact .opt-col:not(.key):not(.sorted) { display: none; }
+.cols-toggle { margin-left: 8px; }
+@media (max-width: 760px) { .cols-toggle { display: none; } }
