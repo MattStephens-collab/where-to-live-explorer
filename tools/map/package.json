@@ -1,0 +1,7 @@
+{
+  "name": "where-to-live-map-builder",
+  "private": true,
+  "type": "module",
+  "description": "Builds site/data/map.json (U.S. state outlines + metro positions). Run: npm install && node build_map.mjs",
+  "dependencies": { "d3-geo": "^3.1.0", "topojson-client": "^3.1.0", "us-atlas": "^3.0.1" }
+}

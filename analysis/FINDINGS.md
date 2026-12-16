@@ -40,3 +40,19 @@ Computer systems analysts make up the biggest share of jobs in **Lexington Park,
 * **The data covers different years.** Rent comes from the 2020–2024 survey average, so current rents are likely higher. Wages are from 2025 and taxes from 2026.
 * **Puerto Rico** metros have no take-home figures, because the tax model doesn't cover Puerto Rico's tax system.
 * **Medians hide a lot.** Pay varies with experience, and rent varies by neighborhood.
+
+## Round 2: city taxes and fresher rents
+*Added after the site gained city/county income taxes (`data/taxes/localities.csv`) and HUD FY2026 Fair Market Rents (`pipeline/hud.py`).*
+
+**City and county income taxes cost a computer systems analyst up to $4,209 a year.** Among the 56 metros with 1M+ people, 13 have a local income tax in the main city. These figures assume you live in that city.
+
+| Metro (main city) | Median salary | Local income tax | Share of pay |
+|---|---|---|---|
+| New York City | $128,340 | $4,209 | 3.3% |
+| Philadelphia | $105,050 | $3,929 | 3.7% |
+| Baltimore (Maryland county tax) | $108,980 | $3,327 | 3.1% |
+| Pittsburgh | $98,550 | $2,956 | 3.0% |
+| Columbus | $107,230 | $2,681 | 2.5% |
+| Detroit | $103,670 | $2,488 | 2.4% |
+
+**HUD's 2026 Fair Market Rents run above the Census median.** In the big metros, the 2-bedroom Fair Market Rent is a median 16% above the Census 2020–2024 median rent, and the 1-bedroom is about the same as the Census median. The gap is largest in New York (+47%) and Los Angeles (+45%). Part of this is timing: Census rents average 2020–2024, while HUD estimates 2026. The website uses the HUD 1-bedroom figure by default, so it ranks Seattle first for analysts and Providence second. The table in section 1 uses Census rent, which puts Providence first.

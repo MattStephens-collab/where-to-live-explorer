@@ -2,7 +2,7 @@
 
 See what you'd actually keep after taxes and rent in 393 U.S. metro areas, for 800+ jobs, using free government data and an open-source tax model.
 
-> **Status:** Stages 1–4 built. **Live site:** https://mattstephens-collab.github.io/where-to-live-explorer/
+> **Status:** Stages 1–4 and the round 2 upgrades built. **Live site:** https://mattstephens-collab.github.io/where-to-live-explorer/
 
 ## Goal
 Help anyone weighing a move answer: *"Where would my paycheck go furthest, and where is my field hiring?"*, with real dollar amounts and rates rather than made-up scores.
@@ -15,6 +15,7 @@ Help anyone weighing a move answer: *"Where would my paycheck go furthest, and w
 | 3 | SQL/Python analysis of pay, taxes, rent and jobs | ✅ Done: see [FINDINGS](analysis/FINDINGS.md) |
 | 4 | Public website (GitHub Pages) | ✅ Done |
 | 4b | All 800+ occupations, 2026 take-home pay, rankings on real numbers only | ✅ Done |
+| 4c | Your own salary (single or couple), city detail pages, compare up to 3 cities, map, city/county income taxes, HUD 2026 rents, mobile redesign | ✅ Done |
 | 5 | Power BI dashboard, social content test, 2021–2025 Census update | ⏳ Planned |
 
 ## Data sources (all public)
@@ -24,6 +25,9 @@ Help anyone weighing a move answer: *"Where would my paycheck go furthest, and w
 | [BLS Local Area Unemployment Statistics](https://www.bls.gov/lau/) | Monthly unemployment rate by metro | Monthly |
 | [BLS Occupational Employment and Wage Statistics](https://www.bls.gov/oes/) | Pay (25th/50th/75th percentile) and job counts for 825 occupations in every metro | Yearly (spring) |
 | [PolicyEngine US](https://policyengine.org) (open-source tax model) | 2026 federal income, state income and payroll taxes by state and salary | Yearly (tax law changes) |
+| [HUD Fair Market Rents](https://www.huduser.gov/portal/datasets/fmr.html) | FY2026 rent for a modest 1- and 2-bedroom apartment, by county, population-weighted to each metro | Yearly (fall) |
+| Official city and state tax pages (listed in `data/taxes/localities.csv`) | City/county income tax rates for 37 metros: NYC, Indiana counties, Ohio and Michigan cities, Philadelphia, Pittsburgh, Kansas City, St. Louis, Louisville, Lexington | Yearly |
+| [Census Gazetteer](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html) + [us-atlas](https://github.com/topojson/us-atlas) | Metro locations and state outlines for the map | Rarely |
 
 ## How it works
 ```
@@ -35,10 +39,13 @@ PolicyEngine taxes ──┘                                              └─
 * **Metro areas** are matched across sources by their federal CBSA code.
 * Loads are **upserts**, so re-running the pipeline never creates duplicates.
 * Every run is logged in a `pipeline_runs` table.
-* **Take-home pay** = salary − federal income tax − state income tax − Social Security & Medicare. It's calculated for a single filer taking the standard deduction, using a table PolicyEngine builds for every state at every $1,000 of salary (`tools/build_tax_table.py`), interpolated in between.
+* **Take-home pay** = salary − federal income tax − state income tax − city/county income tax − Social Security & Medicare. `tools/build_tax_table.py` runs PolicyEngine for every state, NYC and 12 Indiana counties, for single filers and married couples filing jointly, at 96 salary points from $0 to $500K (`data/taxes/tax_grid_2026.csv`). The website interpolates between points, so any salary works. Flat city rates (Ohio, Michigan, Philadelphia and others) come from `data/taxes/localities.csv`, each with its official source link.
+* **Households:** "Just me" files single. "Couple, 1 income" files jointly with one earner. "Couple, 2 incomes" files jointly with both partners earning the same pay (in median mode, twice the local median).
+* **Map:** `tools/map/build_map.mjs` (Node, d3-geo) projects every metro's location once into `site/data/map.json`, so the website draws the map without any mapping library.
 * A **GitHub Actions** workflow re-runs the pipeline monthly, exports the website data (`site/data/`), and redeploys the site, with no manual steps.
+* **Once a year** (each fall), HUD publishes new Fair Market Rents. HUD also blocks automated downloads, so the Excel file is downloaded in a browser and converted with `python -m pipeline.hud FYxx_FMRs.xlsx YYYY` into `data/hud/fmr_metro_YYYY.csv`.
 * **Once a year** (each spring), BLS publishes new OEWS wages. BLS blocks automated downloads of its bulk file, so it's downloaded in a browser and converted with `python -m pipeline.oews oesmYYma.zip` into a compact file committed under `data/oews/`.
-* The **website** (`site/index.html`) is plain HTML + JavaScript with no frameworks or server. Each job's data is a separate ~20 KB file, loaded only when picked.
+* The **website** (`site/index.html`, `site/app.js`, `site/styles.css`) is plain HTML + JavaScript with no frameworks or server. Each job's data is a separate ~20 KB file, loaded only when picked.
 
 ## Run it yourself
 1. Get free API keys: [Census](https://api.census.gov/data/key_signup.html) and [BLS](https://data.bls.gov/registrationEngine/).

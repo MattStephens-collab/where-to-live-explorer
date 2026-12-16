@@ -1,0 +1,38 @@
+cbsa_code,locality,method,value,source
+35620,New York City,policyengine,in_nyc,https://www.tax.ny.gov/pit/file/tax_tables.htm
+37980,Philadelphia,flat,0.0374,https://www.phila.gov/services/payments-assistance-taxes/income-taxes/earnings-tax-employees/
+38300,Pittsburgh,flat,0.03,https://www.pittsburghpa.gov/City-Government/Finances/Taxes
+28140,Kansas City MO,flat,0.01,https://www.kcmo.gov/city-hall/departments/finance/earnings-tax
+41180,St. Louis city,flat,0.01,https://www.stlouis-mo.gov/government/departments/collector/earnings-tax/
+31140,Louisville (Jefferson County),flat,0.022,https://louisvilleky.gov/government/revenue-commission
+30460,Lexington (Fayette County),flat,0.0225,https://www.lexingtonky.gov/working/business-licensing-taxes/occupational-license-fee-rates-current-forms
+18140,Columbus,flat,0.025,https://columbus.gov/IncomeTaxDivision/TaxMunicipalities/
+17410,Cleveland,flat,0.025,https://www.ccaohio.gov/tax-rates
+17140,Cincinnati,flat,0.018,https://www.cincinnati-oh.gov/citytax/
+45780,Toledo,flat,0.025,https://help.nfc.usda.gov/bulletins/2025/1746796637.htm
+10420,Akron,flat,0.025,https://help.nfc.usda.gov/bulletins/2025/1746796637.htm
+19430,Dayton,flat,0.025,https://help.nfc.usda.gov/bulletins/2025/1746796637.htm
+49660,Youngstown,flat,0.0275,https://help.nfc.usda.gov/bulletins/2025/1746796637.htm
+15940,Canton,flat,0.025,https://help.nfc.usda.gov/bulletins/2025/1746796637.htm
+44220,Springfield OH,flat,0.024,https://help.nfc.usda.gov/bulletins/2025/1746796637.htm
+31900,Mansfield,flat,0.0225,https://help.nfc.usda.gov/bulletins/2025/1746796637.htm
+19820,Detroit,flat,0.024,https://www.grandrapidsmi.gov/departments/fiscal-services/income-tax/other-michigan-cities-with-income-tax/
+24340,Grand Rapids,flat,0.015,https://www.grandrapidsmi.gov/departments/fiscal-services/income-tax/other-michigan-cities-with-income-tax/
+29620,Lansing,flat,0.01,https://www.grandrapidsmi.gov/departments/fiscal-services/income-tax/other-michigan-cities-with-income-tax/
+22420,Flint,flat,0.01,https://www.grandrapidsmi.gov/departments/fiscal-services/income-tax/other-michigan-cities-with-income-tax/
+40980,Saginaw,flat,0.01,https://www.grandrapidsmi.gov/departments/fiscal-services/income-tax/other-michigan-cities-with-income-tax/
+12980,Battle Creek,flat,0.01,https://www.grandrapidsmi.gov/departments/fiscal-services/income-tax/other-michigan-cities-with-income-tax/
+27100,Jackson MI,flat,0.01,https://www.grandrapidsmi.gov/departments/fiscal-services/income-tax/other-michigan-cities-with-income-tax/
+34740,Muskegon,flat,0.01,https://www.grandrapidsmi.gov/departments/fiscal-services/income-tax/other-michigan-cities-with-income-tax/
+26900,Indianapolis (Marion County),policyengine,MARION_COUNTY_IN,https://www.in.gov/dor/files/dn01.pdf
+23060,Fort Wayne (Allen County),policyengine,ALLEN_COUNTY_IN,https://www.in.gov/dor/files/dn01.pdf
+21780,Evansville (Vanderburgh County),policyengine,VANDERBURGH_COUNTY_IN,https://www.in.gov/dor/files/dn01.pdf
+43780,South Bend (St. Joseph County),policyengine,ST_JOSEPH_COUNTY_IN,https://www.in.gov/dor/files/dn01.pdf
+29200,Lafayette (Tippecanoe County),policyengine,TIPPECANOE_COUNTY_IN,https://www.in.gov/dor/files/dn01.pdf
+14020,Bloomington (Monroe County),policyengine,MONROE_COUNTY_IN,https://www.in.gov/dor/files/dn01.pdf
+21140,Elkhart (Elkhart County),policyengine,ELKHART_COUNTY_IN,https://www.in.gov/dor/files/dn01.pdf
+45460,Terre Haute (Vigo County),policyengine,VIGO_COUNTY_IN,https://www.in.gov/dor/files/dn01.pdf
+34620,Muncie (Delaware County),policyengine,DELAWARE_COUNTY_IN,https://www.in.gov/dor/files/dn01.pdf
+29020,Kokomo (Howard County),policyengine,HOWARD_COUNTY_IN,https://www.in.gov/dor/files/dn01.pdf
+18020,Columbus IN (Bartholomew County),policyengine,BARTHOLOMEW_COUNTY_IN,https://www.in.gov/dor/files/dn01.pdf
+33140,Michigan City (LaPorte County),policyengine,LAPORTE_COUNTY_IN,https://www.in.gov/dor/files/dn01.pdf

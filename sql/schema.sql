@@ -44,8 +44,29 @@ CREATE TABLE IF NOT EXISTS wages (
     PRIMARY KEY (cbsa_code, occupation_code, year)
 );
 
+-- HUD Fair Market Rents: 40th-percentile gross rent by bedroom count, current fiscal year.
+CREATE TABLE IF NOT EXISTS fair_market_rents (
+    cbsa_code TEXT NOT NULL,
+    year      INTEGER NOT NULL,
+    fmr_0     INTEGER,   -- studio
+    fmr_1     INTEGER,   -- 1 bedroom
+    fmr_2     INTEGER,   -- 2 bedrooms
+    fmr_3     INTEGER,
+    fmr_4     INTEGER,
+    PRIMARY KEY (cbsa_code, year)
+);
+
+-- Main-city / county income taxes (see data/taxes/localities.csv for sources).
+CREATE TABLE IF NOT EXISTS local_taxes (
+    cbsa_code TEXT PRIMARY KEY,
+    locality  TEXT NOT NULL,     -- e.g. "Columbus"
+    method    TEXT NOT NULL,     -- 'flat' (rate on wages) or 'policyengine'
+    value     TEXT NOT NULL,     -- the flat rate, or the PolicyEngine jurisdiction
+    source    TEXT
+);
+
 -- 2026 taxes and take-home pay for each metro's median salary in each occupation.
--- Single filer, no dependents, standard deduction, wages only. Built from PolicyEngine US.
+-- Single filer, no dependents, standard deduction, wages only, living in the main city.
 CREATE TABLE IF NOT EXISTS take_home (
     cbsa_code          TEXT NOT NULL,
     occupation_code    TEXT NOT NULL,
@@ -53,6 +74,7 @@ CREATE TABLE IF NOT EXISTS take_home (
     salary             INTEGER NOT NULL,
     federal_income_tax INTEGER,
     state_income_tax   INTEGER,
+    local_income_tax   INTEGER,               -- main city/county income tax, where one applies
     payroll_tax        INTEGER,
     take_home_pay      INTEGER,
     PRIMARY KEY (cbsa_code, occupation_code, tax_year)
@@ -90,6 +112,11 @@ jobs AS (
     FROM months
     GROUP BY cbsa_code
 ),
+fmr AS (
+    SELECT cbsa_code, fmr_1 AS fmr_1br, fmr_2 AS fmr_2br, year AS fmr_year
+    FROM fair_market_rents
+    WHERE year = (SELECT MAX(year) FROM fair_market_rents)
+),
 all_jobs AS (
     SELECT cbsa_code, employment AS total_jobs, median_annual_wage AS median_wage_all_jobs
     FROM wages
@@ -97,13 +124,15 @@ all_jobs AS (
 )
 SELECT m.cbsa_code, m.name, m.tax_state, m.population,
        m.median_household_income, m.median_gross_rent, m.median_home_value,
-       m.rent_pct_of_income,
+       m.rent_pct_of_income, f.fmr_1br, f.fmr_2br, f.fmr_year, lt.locality AS local_tax_locality,
        ROUND(1.0 * m.median_home_value / m.median_household_income, 2) AS home_price_to_income,
        j.unemployment_12mo_avg, j.unemployment_change_1yr,
        a.total_jobs, a.median_wage_all_jobs
 FROM metros m
 LEFT JOIN jobs j USING (cbsa_code)
-LEFT JOIN all_jobs a USING (cbsa_code);
+LEFT JOIN all_jobs a USING (cbsa_code)
+LEFT JOIN fmr f USING (cbsa_code)
+LEFT JOIN local_taxes lt USING (cbsa_code);
 
 -- ---------------------------------------------------------------------------
 -- VIEW metro_job: one row per metro x occupation, with real-dollar measures.
@@ -114,8 +143,9 @@ SELECT s.cbsa_code, s.name, s.tax_state, s.population,
        w.occupation_code, w.occupation_name,
        w.employment, w.jobs_per_1000, w.location_quotient,
        w.median_annual_wage, w.median_top_coded,
-       t.federal_income_tax, t.state_income_tax, t.payroll_tax, t.take_home_pay,
-       s.median_gross_rent,
+       t.federal_income_tax, t.state_income_tax, t.local_income_tax, t.payroll_tax, t.take_home_pay,
+       s.median_gross_rent, s.fmr_1br,
+       t.take_home_pay - s.fmr_1br * 12                                AS left_after_tax_and_fmr_1br,
        t.take_home_pay - s.median_gross_rent * 12                     AS left_after_tax_and_rent,
        ROUND(100.0 * s.median_gross_rent * 12 / t.take_home_pay, 1)  AS rent_pct_of_take_home,
        s.unemployment_12mo_avg, s.unemployment_change_1yr,
