@@ -67,6 +67,16 @@ CREATE TABLE IF NOT EXISTS price_parities (
     rpp_other     REAL    -- other services
 );
 
+-- Census median rent for each metro's first-named city (e.g. Seattle in
+-- Seattle-Tacoma-Bellevue), so visitors can compare the city with the whole metro.
+CREATE TABLE IF NOT EXISTS main_cities (
+    cbsa_code          TEXT PRIMARY KEY,
+    city_name          TEXT NOT NULL,     -- Census place name, e.g. "Seattle city, Washington"
+    population         INTEGER,
+    median_gross_rent  INTEGER,           -- dollars per month (rent + utilities), all renters
+    acs_year           INTEGER NOT NULL
+);
+
 -- Main-city / county income taxes (see data/taxes/localities.csv for sources).
 CREATE TABLE IF NOT EXISTS local_taxes (
     cbsa_code TEXT PRIMARY KEY,
@@ -139,13 +149,16 @@ SELECT m.cbsa_code, m.name, m.tax_state, m.population,
        pp.rpp_all, pp.rpp_goods, pp.rpp_housing, pp.rpp_utilities, pp.rpp_other, pp.year AS rpp_year,
        ROUND(1.0 * m.median_home_value / m.median_household_income, 2) AS home_price_to_income,
        j.unemployment_12mo_avg, j.unemployment_change_1yr,
-       a.total_jobs, a.median_wage_all_jobs
+       a.total_jobs, a.median_wage_all_jobs,
+       mc.city_name AS main_city_name, mc.population AS main_city_population,
+       mc.median_gross_rent AS main_city_rent
 FROM metros m
 LEFT JOIN jobs j USING (cbsa_code)
 LEFT JOIN all_jobs a USING (cbsa_code)
 LEFT JOIN fmr f USING (cbsa_code)
 LEFT JOIN local_taxes lt USING (cbsa_code)
-LEFT JOIN price_parities pp USING (cbsa_code);
+LEFT JOIN price_parities pp USING (cbsa_code)
+LEFT JOIN main_cities mc USING (cbsa_code);
 
 -- ---------------------------------------------------------------------------
 -- VIEW metro_job: one row per metro x occupation, with real-dollar measures.

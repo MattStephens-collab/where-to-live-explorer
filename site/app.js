@@ -188,6 +188,10 @@ function rentMonthly(m) {
   const k = rentKind();
   return k === "fmr2" ? m.fmr_2br : k === "census" ? m.median_gross_rent : m.fmr_1br;
 }
+function cityVsMetro(city, metro) {
+  const d = Math.round(((city - metro) / metro) * 100);
+  return d === 0 ? "about the same as" : `${Math.abs(d)}% ${d > 0 ? "above" : "below"}`;
+}
 function rentLabel() {
   const k = rentKind();
   return k === "fmr2" ? "2-bedroom Fair Market Rent" : k === "census" ? "Census median rent" : "1-bedroom Fair Market Rent";
@@ -599,6 +603,9 @@ async function openDetail(code) {
   const total = r.salary || 1;
   const bar = parts.map(([n, v, c]) => (v > 0 ? `<span style="width:${(v / total) * 100}%;background:var(${c})" title="${esc(n)}: ${money(v)}"></span>` : "")).join("");
   const legend = parts.map(([n, v, c]) => `<div><i style="background:var(${c})"></i>${esc(n)}</div><div>${money(v)}/yr · ${money(v != null ? v / 12 : null)}/mo</div>`).join("");
+  const notCounted = r.rpp_all
+    ? `<p class="hint">"Left over" still has to cover food, transportation, health care and savings. Prices here overall are ${esc(Math.abs(r.rpp_all - 100) < 0.5 ? "about the U.S. average" : rppText(r.rpp_all) + " the U.S. average")} (BEA). <a href="#how" data-how>How these numbers work</a></p>`
+    : `<p class="hint">"Left over" still has to cover food, transportation, health care and savings. <a href="#how" data-how>How these numbers work</a></p>`;
   const short = r.left != null && r.left < 0 ? `<p class="hint">Taxes and rent add up to more than this pay, so you'd be ${money(-r.left)} a year short.</p>` : "";
   const refund = t && t.federal < 0 ? `<p class="hint">Federal tax is negative because refundable credits (like the Earned Income Tax Credit) are larger than the tax at this pay.</p>` : "";
 
@@ -616,7 +623,7 @@ async function openDetail(code) {
       <div class="stat"><b>${pct(r.rent_pct, 0)}</b><span>of take-home goes to rent</span></div>
     </div>
     <h4>Where ${payCell(r)} a year goes</h4>
-    ${t ? `<div class="stack" role="img" aria-label="Breakdown of pay into taxes, rent and money left">${bar}</div><div class="stack-legend">${legend}</div>${short}${refund}${localNote}`
+    ${t ? `<div class="stack" role="img" aria-label="Breakdown of pay into taxes, rent and money left">${bar}</div><div class="stack-legend">${legend}</div>${short}${refund}${localNote}${notCounted}`
         : `<p class="hint">No tax figures for Puerto Rico, or no pay published for this job here.</p>`}
     <h4>Pay range for ${esc(OCC.jobs.find((j) => j.code === state.job)?.name || "this job")}</h4>
     ${payRange}
@@ -624,9 +631,11 @@ async function openDetail(code) {
     <div class="stats">
       <div class="stat"><b>${money(r.fmr_1br)}</b><span>1-bedroom Fair Market Rent / mo (HUD ${esc(META.sources.hud_fmr)})</span></div>
       <div class="stat"><b>${money(r.fmr_2br)}</b><span>2-bedroom Fair Market Rent / mo</span></div>
-      <div class="stat"><b>${money(r.median_gross_rent)}</b><span>Census median rent / mo (${esc(META.sources.census_acs_5yr)})</span></div>
+      <div class="stat"><b>${money(r.median_gross_rent)}</b><span>Census median rent / mo, whole metro (${esc(META.sources.census_acs_5yr)})</span></div>
+      ${r.main_city_rent ? `<div class="stat"><b>${money(r.main_city_rent)}</b><span>Census median rent / mo, ${esc(r.main_city_name)} city only</span></div>` : ""}
       <div class="stat"><b>${money(r.median_home_value)}</b><span>median home value · ${ratio(r.home_price_to_income)} household income</span></div>
     </div>
+    <p class="hint">Fair Market Rent is HUD's figure for a modest apartment (about 40% of recently rented ones cost less), including utilities, across the whole metro, suburbs too. Census medians include long-time renters, so they trail what new renters pay.${r.main_city_rent && r.median_gross_rent ? ` ${esc(r.main_city_name)} itself has a median rent ${cityVsMetro(r.main_city_rent, r.median_gross_rent)} the metro's.` : ""}</p>
     <h4>Cost of living <small class="muted">(BEA ${esc(String(META.sources.bea_rpp))}, U.S. = 100)</small></h4>
     ${r.rpp_all ? `<div class="stats">
       <div class="stat"><b>${r.rpp_all.toFixed(1)}</b><span>overall prices · ${rppText(r.rpp_all)}</span></div>
@@ -906,6 +915,15 @@ function wire() {
 
   const dlg = $("#detail");
   $("#detail-close").addEventListener("click", closeDetail);
+  // "How these numbers work" links: scroll to the explainer without touching the
+  // URL hash, which holds the page's settings.
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("a[data-how]");
+    if (!a) return;
+    e.preventDefault();
+    if (dlg.open) closeDetail();
+    $("#how").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
   dlg.addEventListener("cancel", (e) => { e.preventDefault(); closeDetail(); });
   dlg.addEventListener("click", (e) => { if (e.target === dlg) closeDetail(); }); // tap on the dimmed backdrop
   window.addEventListener("resize", () => { if (state.view === "map") renderMap(); });

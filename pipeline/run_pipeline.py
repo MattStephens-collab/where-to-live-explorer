@@ -34,6 +34,7 @@ def main():
         print("No metros in the database yet, so the BLS steps are skipped.")
         sys.exit(1)
 
+    ok &= run_step(conn, "census_main_cities", lambda: census.run_main_cities(conn))
     ok &= run_step(conn, "bls_unemployment", lambda: bls.load_unemployment(conn, metros))
     ok &= run_step(conn, "oews_wages", lambda: oews.run(conn))
     ok &= run_step(conn, "hud_fair_market_rents", lambda: hud.run(conn))

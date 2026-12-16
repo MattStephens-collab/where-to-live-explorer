@@ -113,3 +113,97 @@ def run(conn):
     rows = transform(year, raw)
     count = load(conn, rows)
     return count, f"ACS 5-year {year}"
+
+
+# --- Main city of each metro ---------------------------------------------------
+# HUD and Census metro figures cover the whole metro (city + suburbs). People
+# usually think of the first-named city, so we also load that city's median rent.
+
+PLACE_SUFFIX = re.compile(
+    r"\s+(city and borough|consolidated government|metropolitan government|metro government|"
+    r"unified government|urban county|municipality|city|town|village|borough|CDP)$",
+    re.IGNORECASE,
+)
+
+
+def _base_place_name(name: str) -> str:
+    """Drop the one place-type word Census adds to every place name.
+
+    'Kansas City city, Missouri' -> 'kansas city'
+    'Nashville-Davidson metropolitan government (balance), Tennessee' -> 'nashville-davidson'
+    """
+    base = name.split(",")[0].replace(" (balance)", "").strip()
+    return PLACE_SUFFIX.sub("", base).strip().lower()
+
+
+def place_label(name: str) -> str:
+    """'Kansas City city, Missouri' -> 'Kansas City' (for display)."""
+    base = name.split(",")[0].replace(" (balance)", "").strip()
+    return PLACE_SUFFIX.sub("", base).strip()
+
+
+def _city_candidates(metro_name: str):
+    """Possible names of a metro's first city, longest first.
+
+    'Winston-Salem, NC Metro Area' -> ['winston-salem', 'winston']
+    'Nashville-Davidson--Murfreesboro--Franklin, TN' -> ['nashville-davidson', 'nashville']
+    Census uses '--' between cities when a city name has its own hyphen, but not
+    always (e.g. 'Athens-Clarke County'), so we try each hyphen prefix.
+    """
+    first = metro_name.split(",")[0].split("--")[0].strip().lower()
+    parts = first.split("-")
+    out = []
+    for n in range(len(parts), 0, -1):
+        name = "-".join(parts[:n])
+        out += [name] + ([name.split("/")[0]] if "/" in name else [])
+    return out
+
+
+def match_main_cities(metros, places):
+    """Pick each metro's first-named city from the Census places list.
+
+    metros: dicts with cbsa_code, name, primary_state (e.g. 'WA').
+    places: dicts with NAME, state abbreviation under 'abbr', population, rent.
+    When several places share a name in one state, the biggest one wins.
+    """
+    by_key = {}
+    for p in places:
+        key = (p["abbr"], _base_place_name(p["NAME"]))
+        if key not in by_key or (p["population"] or 0) > (by_key[key]["population"] or 0):
+            by_key[key] = p
+    out = []
+    for m in metros:
+        p = next((by_key[(m["primary_state"], c)] for c in _city_candidates(m["name"])
+                  if (m["primary_state"], c) in by_key), None)
+        if p:
+            out.append({"cbsa_code": m["cbsa_code"], "city_name": p["NAME"],
+                        "population": p["population"], "median_gross_rent": p["rent"]})
+    return out
+
+
+def fetch_places(year):
+    from pipeline.bls import STATE_FIPS
+    abbr_by_fips = {v: k for k, v in STATE_FIPS.items()}
+    params = {"get": "NAME,B01003_001E,B25064_001E", "for": "place:*", "in": "state:*",
+              "key": config.CENSUS_API_KEY}
+    resp = requests.get(BASE_URL.format(year=year), params=params, timeout=120)
+    resp.raise_for_status()
+    header, *data = resp.json()
+    rows = [dict(zip(header, r)) for r in data]
+    return [{"NAME": r["NAME"], "abbr": abbr_by_fips.get(r["state"]),
+             "population": _to_number(r["B01003_001E"]), "rent": _to_number(r["B25064_001E"])}
+            for r in rows]
+
+
+def run_main_cities(conn):
+    year = conn.execute("SELECT MAX(acs_year) FROM metros").fetchone()[0]
+    metros = [dict(zip(("cbsa_code", "name", "primary_state"), r))
+              for r in conn.execute("SELECT cbsa_code, name, primary_state FROM metros")]
+    rows = match_main_cities(metros, fetch_places(year))
+    for r in rows:
+        r["acs_year"] = year
+    conn.execute("DELETE FROM main_cities")
+    conn.executemany(
+        "INSERT INTO main_cities VALUES (:cbsa_code, :city_name, :population, :median_gross_rent, :acs_year)", rows)
+    conn.commit()
+    return len(rows), f"ACS 5-year {year} places: matched {len(rows)} of {len(metros)} metros"
