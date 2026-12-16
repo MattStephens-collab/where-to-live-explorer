@@ -1,0 +1,34 @@
+{
+  "_readme": "Revenue settings. Everything is OFF until you fill it in. See docs/REVENUE.md. Leave a URL empty to keep that item hidden; set enabled to true only after the program has approved you.",
+  "tips_url": "",
+  "tips_label": "Support this site",
+  "newsletter_url": "",
+  "newsletter_label": "Get the yearly data update by email",
+  "disclosure": "Paid links: this site may earn a commission if you sign up through one. Paid links never change how cities are ranked.",
+  "city_links": [
+    {
+      "id": "moving-container",
+      "program": "U-Pack (FlexOffers)",
+      "enabled": false,
+      "heading": "Moving to {city}?",
+      "label": "Price a moving container to {city}",
+      "url": ""
+    },
+    {
+      "id": "jobs",
+      "program": "ZipRecruiter",
+      "enabled": false,
+      "heading": "Moving to {city}?",
+      "label": "See {job} openings near {city}",
+      "url": ""
+    },
+    {
+      "id": "renters-insurance",
+      "program": "Lemonade partners",
+      "enabled": false,
+      "heading": "Moving to {city}?",
+      "label": "Get a renters insurance quote",
+      "url": ""
+    }
+  ]
+}

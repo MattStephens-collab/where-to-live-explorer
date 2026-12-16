@@ -238,6 +238,7 @@ def main():
     # Remote-worker pages (same salary everywhere)
     shutil.rmtree(SITE / "remote", ignore_errors=True)
     urls += remote_pages.build(page, write, SITE, SITE_URL, TAX_YEAR, FMR_YEAR, slug, short, money, e)
+    urls.append(f"{SITE_URL}/about/")  # hand-written page (site/about/index.html)
 
     sitemap = "".join(f"<url><loc>{u}</loc><lastmod>{TODAY}</lastmod></url>" for u in urls)
     write(SITE / "sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{sitemap}</urlset>\n')
