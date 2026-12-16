@@ -1,0 +1,25 @@
+# Runs the tests on every pull request and on main, so a broken change is caught before it goes live.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pytest playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: Check the JavaScript parses
+        run: node --check site/app.js
+      - name: Run tests (data, taxes, converters, schema, and the site in a headless browser)
+        env:
+          RUN_BROWSER_TESTS: "1"
+        run: python -m pytest -v tests

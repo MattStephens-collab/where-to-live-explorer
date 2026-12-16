@@ -82,3 +82,6 @@ PolicyEngine taxes ──┘                                              └─
 * **Respect data providers' rules.** BLS blocks bots that don't identify themselves, so the yearly file is downloaded by hand instead of faking a browser.
 * **Scores hide the story; real numbers tell it.** An early version ranked metros with a 0–100 weighted score. Real dollar figures (what you keep after taxes and rent) are easier to explain and to trust.
 * **Taxes change the answer.** San Jose pays analysts the most, but after California income tax and rent, Providence, Seattle and Dallas come out ahead.
+
+## Tests
+`python -m pytest tests` checks the tax tables against hand-checked PolicyEngine values, the HUD and BEA converters, the database schema and analysis queries, and every file the website loads (no `NaN`, rents and prices in plausible ranges, map points inside the map). `RUN_BROWSER_TESTS=1` also opens the site in headless Chrome at iPhone and desktop sizes. GitHub Actions runs all of it on every pull request (`.github/workflows/ci.yml`).
