@@ -333,3 +333,77 @@ dialog#filters::backdrop { background: rgba(0,0,0,.45); }
 #rank-table.compact .opt-col:not(.key):not(.sorted) { display: none; }
 .cols-toggle { margin-left: 8px; }
 @media (max-width: 760px) { .cols-toggle { display: none; } }
+
+/* ================= Visual refresh (Dec 2026) =================
+   Same layout and features; more depth and color. Colors come from the existing palette. */
+:root {
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, .05);
+  --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 6px 20px rgba(16, 24, 40, .07);
+  --hero-from: #1a539c; --hero-mid: #257de0; --hero-to: #0f9f82;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --shadow-sm: none; --shadow: 0 0 0 1px rgba(255,255,255,.04); --hero-from: #10345f; --hero-mid: #1d5fae; --hero-to: #0b7a64; }
+}
+body { background:
+  radial-gradient(1200px 500px at 85% -10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%), var(--bg); }
+
+/* Header: a colored panel so the page has a clear "front" */
+.hero { margin: 16px 0 16px; padding: 26px 28px; border-radius: 22px; color: #fff;
+        background: linear-gradient(135deg, var(--hero-from) 0%, var(--hero-mid) 55%, var(--hero-to) 100%);
+        box-shadow: var(--shadow); position: relative; overflow: hidden;
+        /* recolor the skyline drawing for the dark background */
+        --s2: rgba(255,255,255,.26); --surface-2: rgba(255,255,255,.12); --surface-1: #2a6cc0; --accent: #ffffff; }
+.hero::after { content: ""; position: absolute; right: -80px; top: -80px; width: 260px; height: 260px; border-radius: 50%;
+               background: rgba(255,255,255,.07); pointer-events: none; }
+.hero h1 { color: #fff; font-size: clamp(28px, 6.4vw, 42px); font-weight: 800; letter-spacing: -0.025em; }
+.hero p { color: rgba(255,255,255,.86); font-size: 17px; }
+.hero .steps li { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.22); color: #fff; }
+.hero .steps b { color: #fff; }
+@media (max-width: 760px) {
+  .hero { margin: 10px 0 12px; padding: 18px 18px 20px; border-radius: 18px; }
+  .hero p { font-size: 15px; }
+}
+
+/* Panels */
+.card { border-color: color-mix(in srgb, var(--border) 70%, transparent); border-radius: 18px; box-shadow: var(--shadow); padding: 18px; }
+.card h2 { font-size: 19px; letter-spacing: -0.01em; }
+select, input[type=search], input[type=text], input[type=number] { border-radius: 12px; background-color: var(--surface-1); transition: border-color .15s, box-shadow .15s; }
+select:focus, input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.seg { border-radius: 12px; background: var(--surface-2); border-color: transparent; padding: 3px; gap: 3px; }
+.seg button { border-radius: 9px; background: transparent; }
+.seg button + button { border-left: 0; }
+.seg button[aria-pressed=true] { box-shadow: var(--shadow-sm); }
+
+/* View tabs: the selected one uses the brand blue */
+.tabs button { box-shadow: var(--shadow-sm); }
+.tabs button[aria-selected=true] { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* Results table */
+#rank-table thead th { background: var(--surface-1); }
+#rank-table td:first-child { color: var(--text-secondary); font-weight: 600; }
+#rank-table tbody tr:nth-child(-n+3) td:first-child { color: var(--accent); }
+#rank-table td.key { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+#rank-table td:nth-child(2) { font-weight: 600; }
+tbody tr { transition: background .12s; }
+
+/* Phone result cards */
+.mcard { border-radius: 16px; padding: 14px; box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--border) 70%, transparent); }
+.mcard .rank { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; border-radius: 10px;
+               background: var(--surface-2); color: var(--text-secondary); font-size: 14px; }
+.mcard:nth-child(-n+4) .rank { background: color-mix(in srgb, var(--accent) 14%, var(--surface-1)); color: var(--accent); }
+.mcard .big { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; margin-left: 42px; }
+.mcard dl, .mcard .paybar, .card-places { margin-left: 42px; }
+
+/* "Where the pay goes" bar on each card: taxes, rent, left over (2px gaps between parts) */
+.paybar { display: flex; gap: 2px; height: 10px; border-radius: 5px; overflow: hidden; margin: 8px 0 4px; background: var(--surface-1); }
+.paybar span { display: block; height: 100%; }
+.paybar .t { background: var(--c1); } .paybar .r { background: var(--c5); } .paybar .l { background: var(--c6); }
+.paybar-legend { display: flex; gap: 14px; font-size: 13px; color: var(--text-secondary); margin: 0 0 4px 2px; }
+.paybar-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: 0; }
+
+/* City sheet and buttons */
+.stat { border-radius: 14px; }
+.sheet-head { border-bottom-color: color-mix(in srgb, var(--border) 60%, transparent); }
+.btn { border-radius: 12px; box-shadow: var(--shadow-sm); }
+.btn.primary { box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 30%, transparent); }
+.mbar button { background: var(--accent); color: #fff; box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 35%, transparent); }

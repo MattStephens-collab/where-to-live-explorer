@@ -336,6 +336,14 @@ function placesText(r) {
 }
 // Columns tucked away until "Show 5 more columns" (they stay visible while you rank by them).
 const OPT_COLS = new Set(["take_home", "rent_pct", "employment", "unemployment_change_1yr", "home_price_to_income"]);
+// Where a year's pay goes, as one bar: taxes, rent, then what's left (nothing drawn if there's no tax data).
+function payBar(r) {
+  if (!r.salary || !r.tax || r.rent_yearly == null) return "";
+  const parts = [["t", r.taxes], ["r", r.rent_yearly], ["l", Math.max(r.left, 0)]];
+  const total = Math.max(r.salary, r.taxes + r.rent_yearly);
+  return `<div class="paybar" role="img" aria-label="Of ${money(r.salary)}: taxes ${money(r.taxes)}, rent ${money(r.rent_yearly)}, left ${money(r.left)}">${
+    parts.map(([c, v]) => (v > 0 ? `<span class="${c}" style="width:${(v / total) * 100}%"></span>` : "")).join("")}</div>`;
+}
 function renderList() {
   const jobName = jobLabel();
   const M = primaryMeasure();
@@ -375,6 +383,7 @@ function renderList() {
       <div class="mcard-top"><span class="rank">${r.rank ? "#" + r.rank : "—"}</span>
         <span class="name">${esc(r.name)}</span>${cmpButton(r.cbsa_code)}</div>
       <div class="big">${big}</div>
+      ${payBar(r)}
       ${isMulti() ? `<p class="places card-places">${placesText(r)}</p>` : ""}
       <dl>
         <dt>Pay</dt><dd>${payCell(r)}/yr</dd>
@@ -383,6 +392,9 @@ function renderList() {
       </dl>
     </article>`;
   }).join("") || `<p class="empty">${empty}</p>`;
+  if (shown.length && shown.some((r) => r.salary && r.tax)) {
+    $("#cards").insertAdjacentHTML("afterbegin", `<div class="paybar-legend" aria-hidden="true"><span><i style="background:var(--c1)"></i>Taxes</span><span><i style="background:var(--c5)"></i>Rent</span><span><i style="background:var(--c6)"></i>Left over</span></div>`);
+  }
 
   $("#more").classList.toggle("hidden", rows.length <= SHOW_FIRST);
   $("#more").textContent = state.showAll ? "Show top 25 only" : `Show all ${rows.length}`;
