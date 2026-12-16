@@ -412,3 +412,27 @@ tbody tr { transition: background .12s; }
 .stat span { display: block; line-height: 1.35; margin-top: 2px; }
 /* "How these numbers work" links land below the sticky tabs */
 #how { scroll-margin-top: 80px; }
+
+/* Compare: picker bar first (chips + add), key rows first, job offer check below */
+.cmp-picks { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 14px; }
+.cmp-chip { display: inline-flex; align-items: center; gap: 2px; background: color-mix(in srgb, var(--accent) 12%, var(--surface-1));
+            border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 999px; padding: 2px 4px 2px 12px; }
+.cmp-chip button { background: none; border: 0; color: var(--text-primary); font: inherit; cursor: pointer; }
+.cmp-chip .link { font-weight: 600; padding: 6px 2px; }
+.cmp-chip .x { width: 32px; height: 32px; border-radius: 50%; color: var(--text-secondary); }
+.cmp-chip .x:hover { background: var(--surface-2); }
+.cmp-add { flex: 1 1 220px; max-width: 360px; }
+.cmp-add select { width: 100%; border-style: dashed; }
+.cmp-table tr.lead td { font-weight: 700; font-size: 1.05em; }
+.best-key { color: var(--good, #0a7d2c); font-weight: 600; }
+#view-compare .empty .btn { margin-top: 10px; }
+#view-compare .offer { margin: 22px 0 0; }
+#cmp-more { margin-top: 10px; }
+@media (max-width: 760px) {
+  .cmp-add { flex-basis: 100%; max-width: none; }
+  .cmp-picks { gap: 6px; }
+  .cmp-chip { font-size: 14px; padding-left: 10px; }
+  .cmp-chip .link { padding: 4px 0; }
+  .cmp-chip .x { width: 28px; height: 28px; }
+  .cmp-table tr.lead td { font-size: 17px; }
+}
