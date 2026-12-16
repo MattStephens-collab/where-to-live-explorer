@@ -47,3 +47,48 @@ CREATE TABLE IF NOT EXISTS pipeline_runs (
     status      TEXT NOT NULL,                -- 'success' or 'failed'
     message     TEXT
 );
+
+-- ---------------------------------------------------------------------------
+-- VIEW: one tidy row per metro, ready for analysis and dashboards.
+-- A view is a saved query: it always reflects the latest loaded data.
+-- ---------------------------------------------------------------------------
+DROP VIEW IF EXISTS metro_summary;
+CREATE VIEW metro_summary AS
+WITH months AS (
+    -- Number every month per metro, newest = 1
+    SELECT cbsa_code, rate_pct,
+           ROW_NUMBER() OVER (PARTITION BY cbsa_code ORDER BY year DESC, month DESC) AS n
+    FROM unemployment
+),
+jobs AS (
+    -- BLS metro rates are not seasonally adjusted, so we average 12 months
+    SELECT cbsa_code,
+           ROUND(AVG(CASE WHEN n BETWEEN 1 AND 12 THEN rate_pct END), 2)  AS unemployment_12mo_avg,
+           ROUND(AVG(CASE WHEN n BETWEEN 1 AND 12 THEN rate_pct END)
+               - AVG(CASE WHEN n BETWEEN 13 AND 24 THEN rate_pct END), 2) AS unemployment_change_1yr
+    FROM months
+    GROUP BY cbsa_code
+),
+pay AS (
+    -- Pivot: one column per occupation, latest year only
+    SELECT cbsa_code,
+           MAX(CASE WHEN occupation_code = '000000' THEN median_annual_wage END) AS wage_all_jobs,
+           MAX(CASE WHEN occupation_code = '151211' THEN median_annual_wage END) AS wage_computer_systems_analyst,
+           MAX(CASE WHEN occupation_code = '151232' THEN median_annual_wage END) AS wage_it_support,
+           MAX(CASE WHEN occupation_code = '152051' THEN median_annual_wage END) AS wage_data_scientist,
+           MAX(CASE WHEN occupation_code = '131111' THEN median_annual_wage END) AS wage_management_analyst,
+           MAX(CASE WHEN occupation_code = '151244' THEN median_annual_wage END) AS wage_sysadmin
+    FROM wages
+    WHERE year = (SELECT MAX(year) FROM wages)
+    GROUP BY cbsa_code
+)
+SELECT m.cbsa_code, m.name, m.primary_state, m.population,
+       m.median_household_income, m.median_gross_rent, m.median_home_value,
+       m.rent_pct_of_income,
+       ROUND(1.0 * m.median_home_value / m.median_household_income, 2) AS home_price_to_income,
+       j.unemployment_12mo_avg, j.unemployment_change_1yr,
+       p.wage_all_jobs, p.wage_computer_systems_analyst, p.wage_it_support,
+       p.wage_data_scientist, p.wage_management_analyst, p.wage_sysadmin
+FROM metros m
+LEFT JOIN jobs j USING (cbsa_code)
+LEFT JOIN pay  p USING (cbsa_code);
