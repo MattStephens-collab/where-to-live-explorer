@@ -1,4 +1,5 @@
-# Refreshes the database on the 1st of every month (and on demand).
+# Refreshes the data on the 1st of every month (and on demand), then
+# commits the updated website data file so the live site stays current.
 # The keys come from the repository's encrypted secrets, never from the code.
 name: Refresh data
 
@@ -6,6 +7,9 @@ on:
   schedule:
     - cron: "0 12 1 * *"   # 12:00 UTC on the 1st of each month
   workflow_dispatch:        # adds a "Run workflow" button on GitHub
+
+permissions:
+  contents: write           # needed to commit the refreshed site data
 
 jobs:
   refresh:
@@ -21,6 +25,15 @@ jobs:
           CENSUS_API_KEY: ${{ secrets.CENSUS_API_KEY }}
           BLS_API_KEY: ${{ secrets.BLS_API_KEY }}
         run: python -m pipeline.run_pipeline
+      - name: Export website data
+        run: python -m analysis.export_site_data
+      - name: Commit updated site data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/metros.json
+          git diff --cached --quiet || git commit -m "Refresh site data ($(date -u +%Y-%m-%d))"
+          git push
       - name: Save the database as a downloadable file
         uses: actions/upload-artifact@v4
         with:

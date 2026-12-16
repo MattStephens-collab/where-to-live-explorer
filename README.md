@@ -2,7 +2,7 @@
 
 Compare U.S. metro areas by what matters to you, including rent, pay in your field, and job market strength, using free government data.
 
-> **Status:** Stages 1–3 done. Next: dashboard.
+> **Status:** Stages 1–4 built. **Live site:** https://mattstephens-collab.github.io/where-to-live-explorer/
 
 ## Goal
 Help anyone weighing a move answer: *"Where would my paycheck go furthest, and where is my field hiring?"*
@@ -13,7 +13,8 @@ Help anyone weighing a move answer: *"Where would my paycheck go furthest, and w
 | 1 | Set up repo and cloud development workflow | ✅ Done |
 | 2 | Automated pipeline: Census + BLS data → SQLite | ✅ Done |
 | 3 | SQL/Python analysis and a "fit score" that ranks metros | ✅ Done: see [FINDINGS](analysis/FINDINGS.md) |
-| 4 | Dashboard (Power BI + public web version) and write-up | ⏳ Planned |
+| 4 | Public website (GitHub Pages) | ✅ Done |
+| 5 | Power BI dashboard, social content test, 2021–2025 Census update | ⏳ Planned |
 
 ## Data sources (all public)
 | Source | What we use | Refreshed |
@@ -26,12 +27,13 @@ Help anyone weighing a move answer: *"Where would my paycheck go furthest, and w
 ```
 Census API ─┐
             ├─> Python (extract, clean) ─> SQLite database ─> analysis & dashboard
-BLS API ────┘
+BLS API ────┘                                              └─> GitHub Pages website
 ```
 * **Metro areas** are matched across sources by their federal CBSA code.
 * Loads are **upserts**, so re-running the pipeline never creates duplicates.
 * Every run is logged in a `pipeline_runs` table.
-* A **GitHub Actions** workflow re-runs the pipeline monthly.
+* A **GitHub Actions** workflow re-runs the pipeline monthly, exports `site/data/metros.json`, and redeploys the website, with no manual steps.
+* The **website** (`site/index.html`) is plain HTML + JavaScript with no frameworks or server. It recomputes the fit score in the browser as you move the sliders, using the same percentile method as `analysis/fit_score.py`.
 
 ## Run it yourself
 1. Get free API keys: [Census](https://api.census.gov/data/key_signup.html) and [BLS](https://data.bls.gov/registrationEngine/).
