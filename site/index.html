@@ -41,7 +41,7 @@
   <div>
     <h1>Where would your paycheck go furthest?</h1>
     <p>See what you'd actually keep after 2026 taxes and rent in 393 U.S. metro areas, for 800+ jobs or your own salary.
-      Every number comes from the Census Bureau, the Bureau of Labor Statistics, HUD and BEA.</p>
+      <span class="hero-more">Every number comes from the Census Bureau, the Bureau of Labor Statistics, HUD and BEA.</span></p>
     <ol class="steps">
       <li><b>1</b> Pick your job or enter your pay</li>
       <li><b>2</b> Choose what matters</li>
@@ -105,7 +105,7 @@
       <p class="hint hidden" id="salary-hint"></p>
     </div>
   </div>
-  <details class="more-settings" id="rank-settings" open>
+  <details class="more-settings" id="rank-settings">
     <summary><span class="sum-text">Ranking &amp; filters<span class="sum-note" id="rank-note"></span></span>
       <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
     <div id="rank-body">
@@ -178,20 +178,21 @@
 <section class="card" id="view-list" aria-labelledby="rank-title">
   <div class="rank-head"><h2 id="rank-title">Ranking</h2><span class="summary" id="rank-summary"></span></div>
   <div class="table-wrap">
-    <table>
+    <table class="compact" id="rank-table">
       <thead><tr>
         <th data-k="rank">#</th><th data-k="name">Metro area</th>
-        <th data-k="salary">Pay</th><th data-k="taxes">Taxes</th><th data-k="take_home">Take-home</th>
+        <th data-k="salary">Pay</th><th data-k="taxes">Taxes</th><th data-k="take_home" class="opt-col">Take-home</th>
         <th data-k="rent_yearly">Rent / yr</th><th data-k="left">Left after taxes &amp; rent</th>
-        <th data-k="rent_pct">Rent % of take-home</th><th data-k="employment">Jobs in field</th>
-        <th data-k="unemployment_12mo_avg">Unemploy&shy;ment</th><th data-k="unemployment_change_1yr">1-yr change</th>
-        <th data-k="home_price_to_income">Home price ÷ income</th><th data-k="rpp_all">Prices vs. U.S.</th><th aria-label="Compare"></th>
+        <th data-k="rent_pct" class="opt-col">Rent % of take-home</th><th data-k="employment" class="opt-col">Jobs in field</th>
+        <th data-k="unemployment_12mo_avg">Unemploy&shy;ment</th><th data-k="unemployment_change_1yr" class="opt-col">1-yr change</th>
+        <th data-k="home_price_to_income" class="opt-col">Home price ÷ income</th><th data-k="rpp_all">Prices vs. U.S.</th><th aria-label="Compare"></th>
       </tr></thead>
       <tbody id="rows"></tbody>
     </table>
   </div>
   <div class="cards" id="cards"></div>
   <button class="btn more" id="more">Show all</button>
+  <button class="btn more cols-toggle" id="cols-toggle" type="button" aria-controls="rank-table">Show 5 more columns</button>
   <p class="hint">Tap a column heading to rank by it. Tap a city for its full breakdown, pay range, job market trend and top jobs. Tap ☆ to add it to Compare (up to 3).</p>
 </section>
 

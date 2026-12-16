@@ -334,6 +334,8 @@ function payCell(r) { return r.topCoded && state.pay === "median" ? "≥" + mone
 function placesText(r) {
   return state.ranks.map((k) => `#${r.places[k] ?? "—"} ${SHORT[k]}`).join(" · ");
 }
+// Columns tucked away until "Show 5 more columns" (they stay visible while you rank by them).
+const OPT_COLS = new Set(["take_home", "rent_pct", "employment", "unemployment_change_1yr", "home_price_to_income"]);
 function renderList() {
   const jobName = jobLabel();
   const M = primaryMeasure();
@@ -351,7 +353,7 @@ function renderList() {
   });
   const empty = `No metro areas pass. Loosen a must-have, pick a bigger area or clear the search.`;
   $("#rows").innerHTML = shown.map((r) => {
-    const td = (k, v, extra = "") => `<td class="${keyCols.includes(k) ? "key " : ""}${extra}">${v}</td>`;
+    const td = (k, v, extra = "") => `<td class="${keyCols.includes(k) ? "key " : ""}${OPT_COLS.has(k) ? "opt-col " : ""}${extra}">${v}</td>`;
     return `<tr data-cbsa="${r.cbsa_code}">
       ${td("rank", r.rank ?? "—")}<td>${esc(shortName(r.name))}${isMulti() ? `<span class="places">avg place ${AVG.fmt(r.avg_place)} · ${placesText(r)}</span>` : ""}</td>
       ${td("salary", payCell(r))}${td("taxes", money(r.taxes))}${td("take_home", money(r.take_home))}
@@ -363,21 +365,21 @@ function renderList() {
 
   $("#cards").innerHTML = shown.map((r) => {
     const k0 = state.ranks[0], M0 = MEASURES[k0];
+    // Money left is shown per month on cards: it's how most people budget.
     const big = isMulti()
       ? `${AVG.fmt(r.avg_place)} <small>average place</small>`
-      : `${M0.fmt(measureOf(r, k0))}${M0.unit ? `<small>${M0.unit}</small>` : ""} <small>${esc(M0.label.toLowerCase())}</small>`;
+      : k0 === "left"
+        ? `${money(r.left != null ? r.left / 12 : null)}<small>/mo</small> <small>left after taxes &amp; rent</small>`
+        : `${M0.fmt(measureOf(r, k0))}${M0.unit ? `<small>${M0.unit}</small>` : ""} <small>${esc(M0.label.toLowerCase())}</small>`;
     return `<article class="mcard" data-cbsa="${r.cbsa_code}" tabindex="0">
       <div class="mcard-top"><span class="rank">${r.rank ? "#" + r.rank : "—"}</span>
         <span class="name">${esc(r.name)}</span>${cmpButton(r.cbsa_code)}</div>
       <div class="big">${big}</div>
       ${isMulti() ? `<p class="places card-places">${placesText(r)}</p>` : ""}
       <dl>
-        <dt>Pay</dt><dd>${payCell(r)}</dd>
-        <dt>Take-home</dt><dd>${money(r.take_home)}</dd>
+        <dt>Pay</dt><dd>${payCell(r)}/yr</dd>
+        <dt>Taxes</dt><dd>${money(r.taxes)}/yr</dd>
         <dt>Rent</dt><dd>${money(r.rent)}/mo</dd>
-        <dt>Left after rent</dt><dd>${money(r.left != null ? r.left / 12 : null)}/mo</dd>
-        <dt>Unemployment</dt><dd>${pct(r.unemployment_12mo_avg)}</dd>
-        <dt>Prices vs. U.S.</dt><dd>${rppText(r.rpp_all)}</dd>
       </dl>
     </article>`;
   }).join("") || `<p class="empty">${empty}</p>`;
@@ -850,6 +852,11 @@ function wire() {
       state.job = job.dataset.job; state.group = ""; state.pay = "median";
       fillGroups(); fillJobs(); closeDetail(); setView("list");
       refresh({ reloadJob: true }); window.scrollTo({ top: $("#view-list").offsetTop - 70, behavior: "smooth" });
+      return;
+    }
+    if (t.closest("#cols-toggle")) {
+      const tbl = $("#rank-table"), all = tbl.classList.toggle("compact") === false;
+      $("#cols-toggle").textContent = all ? "Show fewer columns" : "Show 5 more columns";
       return;
     }
     const row = t.closest("tr[data-cbsa], .mcard[data-cbsa], circle[data-cbsa]");
