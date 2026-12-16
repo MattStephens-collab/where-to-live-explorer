@@ -30,7 +30,7 @@ from pipeline.config import ROOT
 from analysis import remote_pages
 
 SITE = ROOT / "site"
-SITE_URL = os.environ.get("SITE_URL", "https://mattstephens-collab.github.io/where-to-live-explorer").rstrip("/")
+SITE_URL = os.environ.get("SITE_URL", "https://wheretolivecalc.com").rstrip("/")
 MIN_WORKERS = 100   # same default as the site's "jobs in your field" must-have
 MIN_METROS = 5      # a job page needs at least this many metros to rank
 INDEX_METROS = 15   # smaller job pages are published but kept out of search results (noindex),

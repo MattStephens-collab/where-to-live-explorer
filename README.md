@@ -2,7 +2,7 @@
 
 See what you'd actually keep after taxes and rent in 393 U.S. metro areas, for 800+ jobs, using free government data and an open-source tax model.
 
-> **Status:** Stages 1–4 and the round 2 upgrades built. **Live site:** https://mattstephens-collab.github.io/where-to-live-explorer/
+> **Status:** Stages 1–4 and the round 2 upgrades built. **Live site:** https://wheretolivecalc.com/ (also at https://mattstephens-collab.github.io/where-to-live-explorer/, which redirects)
 
 ## Goal
 Help anyone weighing a move answer: *"Where would my paycheck go furthest, and where is my field hiring?"*, with real dollar amounts and rates rather than made-up scores.
