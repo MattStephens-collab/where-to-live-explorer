@@ -14,6 +14,25 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="styles.css">
+<!-- Usage counts: off while empty. See analytics.js for how to turn on GoatCounter or Plausible. -->
+<meta name="wtl-analytics" content="">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Dataset",
+  "name": "Take-home pay after taxes and rent, by job, for 393 U.S. metro areas",
+  "description": "Median pay for 800+ jobs (BLS OEWS), 2026 federal, state and city income taxes (PolicyEngine US), HUD Fair Market Rents, Census ACS rents, BLS unemployment and BEA Regional Price Parities, combined for each U.S. metro area.",
+  "url": "https://mattstephens-collab.github.io/where-to-live-explorer/",
+  "isAccessibleForFree": true,
+  "spatialCoverage": "United States",
+  "isBasedOn": [
+    "https://www.bls.gov/oes/", "https://www.bls.gov/lau/",
+    "https://www.huduser.gov/portal/datasets/fmr.html",
+    "https://www.census.gov/data/developers/data-sets/acs-5year.html",
+    "https://www.bea.gov/data/prices-inflation/regional-price-parities-state-and-metro-area"
+  ]
+}
+</script>
 </head>
 <body>
 <div class="wrap">
@@ -201,6 +220,7 @@
 </section>
 
 <footer>
+  <p class="disclaimer">These are estimates from public data for planning, not tax, legal or financial advice. Your own taxes depend on deductions, credits and where exactly you live; your rent depends on the apartment.</p>
   <p>Data: <a href="https://www.bls.gov/oes/">BLS Occupational Employment &amp; Wage Statistics</a>,
     <a href="https://www.bls.gov/lau/">BLS Local Area Unemployment Statistics</a>,
     <a href="https://www.huduser.gov/portal/datasets/fmr.html">HUD Fair Market Rents</a>,
@@ -219,6 +239,8 @@
   <div class="sheet-body" id="detail-body"></div>
 </dialog>
 <div class="tooltip" id="tip"></div>
+<script src="analytics.js"></script>
 <script src="app.js"></script>
+<script src="share.js"></script>
 </body>
 </html>

@@ -506,7 +506,7 @@ function hhLabel() { return { single: "single", couple1: "couple, 1 income", cou
 function toggleCompare(code) {
   const i = state.cmp.indexOf(code);
   if (i >= 0) state.cmp.splice(i, 1);
-  else if (state.cmp.length < MAX_COMPARE) state.cmp.push(code);
+  else if (state.cmp.length < MAX_COMPARE) { state.cmp.push(code); track("compare_add"); }
   else { toast(`You can compare up to ${MAX_COMPARE} cities. Remove one first.`); return; }
   writeHash();
   renderList(); renderCompare();
@@ -517,6 +517,7 @@ function toggleCompare(code) {
 async function openDetail(code) {
   const r = ROWS.find((x) => x.cbsa_code === code);
   if (!r) return;
+  if (state.city !== code || !$("#detail").open) track("city_open", { city: shortName(r.name), job: jobLabel() });
   state.city = code; writeHash();
   const dlg = $("#detail");
   $("#detail-title").innerHTML = `${esc(r.name)}<span class="sub">${num(r.population)} people · ${esc(jobLabel())} · ${esc(hhLabel())}</span>`;
@@ -577,7 +578,8 @@ async function openDetail(code) {
     <div id="detail-jobs"><p class="hint">Loading top jobs…</p></div>
     <div class="sheet-actions">
       <button class="btn ${state.cmp.includes(code) ? "on" : "primary"}" data-cmp="${code}">${state.cmp.includes(code) ? "★ In compare (tap to remove)" : "☆ Add to compare"}</button>
-      <button class="btn" id="share-city">Copy link</button>
+      <button class="btn" data-share="${code}">Share</button>
+      <button class="btn" data-save-img="${code}">Save as picture</button>
     </div>`;
   drawUnemployment(r);
   if (!dlg.open) { dlg.showModal(); document.documentElement.classList.add("locked"); }
@@ -674,6 +676,7 @@ function toast(msg) {
 
 // ---------- tabs ----------
 function setView(v) {
+  if (state.view !== v) track("view", { view: v });
   state.view = v;
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.view === v)));
   $("#view-list").classList.toggle("hidden", v !== "list");
@@ -774,10 +777,6 @@ function wire() {
       state.job = job.dataset.job; state.group = ""; state.pay = "median";
       fillGroups(); fillJobs(); closeDetail(); setView("list");
       refresh({ reloadJob: true }); window.scrollTo({ top: $("#view-list").offsetTop - 70, behavior: "smooth" });
-      return;
-    }
-    if (t.id === "share-city") {
-      navigator.clipboard?.writeText(location.href).then(() => toast("Link copied"), () => toast("Copy the address bar to share"));
       return;
     }
     const row = t.closest("tr[data-cbsa], .mcard[data-cbsa], circle[data-cbsa]");

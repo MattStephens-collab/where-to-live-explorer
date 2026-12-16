@@ -189,6 +189,7 @@ dialog#detail::backdrop { background: rgba(0,0,0,.45); }
            border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px;
            box-shadow: 0 4px 16px rgba(0,0,0,.15); display: none; max-width: 240px; z-index: 50; }
 footer { color: var(--text-secondary); font-size: 13px; padding: 8px 0 40px; }
+footer .disclaimer { font-size: 12px; max-width: 760px; }
 ul.notes { margin: 0; padding-left: 18px; font-size: 14px; }
 ul.notes li { margin-bottom: 6px; }
 
