@@ -1,0 +1,28 @@
+# Refreshes the database on the 1st of every month (and on demand).
+# The keys come from the repository's encrypted secrets, never from the code.
+name: Refresh data
+
+on:
+  schedule:
+    - cron: "0 12 1 * *"   # 12:00 UTC on the 1st of each month
+  workflow_dispatch:        # adds a "Run workflow" button on GitHub
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Run pipeline
+        env:
+          CENSUS_API_KEY: ${{ secrets.CENSUS_API_KEY }}
+          BLS_API_KEY: ${{ secrets.BLS_API_KEY }}
+        run: python -m pipeline.run_pipeline
+      - name: Save the database as a downloadable file
+        uses: actions/upload-artifact@v4
+        with:
+          name: where_to_live-db
+          path: data/where_to_live.db
