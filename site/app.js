@@ -498,7 +498,7 @@ function renderCompare() {
     }).join("")}</tr>`;
   }).join("");
   box.innerHTML = `<p class="hint" style="margin-top:0">${esc(jobLabel())} · ${esc(hhLabel())} · green = best of the cities shown.</p>
-    <div class="table-wrap always"><table class="cmp-table"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div>
+    <div class="table-wrap always"><table class="cmp-table" style="--n:${picked.length}"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div>
     <div class="cmp-links">${picked.map((r) => `<button class="btn" data-open="${r.cbsa_code}">${esc(shortName(r.name))} details</button>`).join("")}</div>
     ${adder}`;
 }
