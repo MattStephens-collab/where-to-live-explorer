@@ -30,6 +30,8 @@ SITE = ROOT / "site"
 SITE_URL = os.environ.get("SITE_URL", "https://mattstephens-collab.github.io/where-to-live-explorer").rstrip("/")
 MIN_WORKERS = 100   # same default as the site's "jobs in your field" must-have
 MIN_METROS = 5      # a job page needs at least this many metros to rank
+INDEX_METROS = 15   # smaller job pages are published but kept out of search results (noindex),
+                    # since Google demotes thin, near-duplicate pages
 TOP_N = 25
 TODAY = date.today().isoformat()
 
@@ -50,7 +52,7 @@ def short(name):
     return name.replace(" Metro Area", "")
 
 
-def page(title, description, canonical, body, depth):
+def page(title, description, canonical, body, depth, index=True):
     up = "../" * depth
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -59,7 +61,7 @@ def page(title, description, canonical, body, depth):
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{e(title)}</title>
 <meta name="description" content="{e(description)}">
-<link rel="canonical" href="{SITE_URL}/{canonical}">
+<link rel="canonical" href="{SITE_URL}/{canonical}">{"" if index else chr(10) + '<meta name="robots" content="noindex, follow">'}
 <meta property="og:title" content="{e(title)}">
 <meta property="og:description" content="{e(description)}">
 <meta property="og:image" content="{SITE_URL}/og-image.png">
@@ -110,7 +112,7 @@ The highest pay before taxes is in {e(short(highest['name']))} ({money(highest['
 <p class="hint">Single filer, standard deduction, living in the main city. Rent is HUD's FY{FMR_YEAR} 1-bedroom Fair Market Rent.
 Median pay is the middle of the range: half of workers earn more, half less. "≥" marks pay that BLS caps at its top reporting level.</p>
 """
-    return page(title, desc, f"best-cities/{slug(name)}/", body, 2)
+    return page(title, desc, f"best-cities/{slug(name)}/", body, 2, index=n >= INDEX_METROS)
 
 
 def city_page(m, jobs_here, local):
@@ -194,7 +196,8 @@ def main():
         if len(rows) < MIN_METROS:
             continue
         write(SITE / "best-cities" / slug(name) / "index.html", job_page(code, name, rows))
-        urls.append(f"{SITE_URL}/best-cities/{slug(name)}/")
+        if len(rows) >= INDEX_METROS:
+            urls.append(f"{SITE_URL}/best-cities/{slug(name)}/")
         job_links.append((name, int(rows["employment"].sum())))
 
     # City pages
