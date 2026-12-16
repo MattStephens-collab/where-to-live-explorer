@@ -36,6 +36,9 @@ MIN_METROS = 5      # a job page needs at least this many metros to rank
 INDEX_METROS = 15   # smaller job pages are published but kept out of search results (noindex),
                     # since Google demotes thin, near-duplicate pages
 TOP_N = 25
+# Usage counts: these pages use the same setting as the home page's wtl-analytics tag.
+_m = re.search(r'<meta name="wtl-analytics" content="([^"]*)">', (SITE / "index.html").read_text())
+ANALYTICS = _m.group(1) if _m else ""
 TODAY = date.today().isoformat()
 
 e = html.escape
@@ -74,6 +77,8 @@ def page(title, description, canonical, body, depth, index=True):
 <link rel="apple-touch-icon" href="{up}apple-touch-icon.png">
 <link rel="stylesheet" href="{up}styles.css">
 <link rel="stylesheet" href="{up}pages.css">
+<meta name="wtl-analytics" content="{e(ANALYTICS)}">
+<script src="{up}analytics.js" defer></script>
 </head>
 <body>
 <div class="wrap page">
