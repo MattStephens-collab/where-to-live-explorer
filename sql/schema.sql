@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS metros (
     cbsa_code              TEXT PRIMARY KEY,
     name                   TEXT NOT NULL,     -- e.g. "Austin-Round Rock-San Marcos, TX Metro Area"
     primary_state          TEXT,              -- first state in the name, e.g. "TX"
+    tax_state              TEXT,              -- BLS's primary state for the metro, used for state taxes
     population             INTEGER,
     median_household_income INTEGER,          -- dollars per year
     median_gross_rent      INTEGER,           -- dollars per month (rent + utilities)
@@ -27,14 +28,34 @@ CREATE TABLE IF NOT EXISTS unemployment (
     PRIMARY KEY (cbsa_code, year, month)
 );
 
--- Annual median wage per metro and occupation (BLS Occupational Employment and Wage Statistics).
+-- Pay and job counts per metro and occupation (BLS Occupational Employment and Wage Statistics).
 CREATE TABLE IF NOT EXISTS wages (
-    cbsa_code         TEXT NOT NULL REFERENCES metros(cbsa_code),
-    occupation_code   TEXT NOT NULL,          -- e.g. "151211" = Computer Systems Analysts
-    occupation_name   TEXT NOT NULL,
-    year              INTEGER NOT NULL,
-    median_annual_wage INTEGER,               -- NULL when BLS suppresses the number
+    cbsa_code          TEXT NOT NULL REFERENCES metros(cbsa_code),
+    occupation_code    TEXT NOT NULL,         -- e.g. "151211" = Computer Systems Analysts; "000000" = all jobs
+    occupation_name    TEXT NOT NULL,
+    year               INTEGER NOT NULL,
+    employment         INTEGER,               -- number of people in this job in this metro
+    jobs_per_1000      REAL,                  -- this job's share of all jobs in the metro, per 1,000
+    location_quotient  REAL,                  -- 1.0 = national average concentration; 2.0 = twice as concentrated
+    wage_pct25         INTEGER,               -- 25th percentile annual wage
+    median_annual_wage INTEGER,               -- NULL when BLS suppresses or top-codes it
+    wage_pct75         INTEGER,
+    median_top_coded   INTEGER NOT NULL DEFAULT 0,  -- 1 if the median is above BLS's top published value
     PRIMARY KEY (cbsa_code, occupation_code, year)
+);
+
+-- 2026 taxes and take-home pay for each metro's median salary in each occupation.
+-- Single filer, no dependents, standard deduction, wages only. Built from PolicyEngine US.
+CREATE TABLE IF NOT EXISTS take_home (
+    cbsa_code          TEXT NOT NULL,
+    occupation_code    TEXT NOT NULL,
+    tax_year           INTEGER NOT NULL,
+    salary             INTEGER NOT NULL,
+    federal_income_tax INTEGER,
+    state_income_tax   INTEGER,
+    payroll_tax        INTEGER,
+    take_home_pay      INTEGER,
+    PRIMARY KEY (cbsa_code, occupation_code, tax_year)
 );
 
 -- A log of every pipeline run, so we can see what loaded and when.
@@ -49,7 +70,7 @@ CREATE TABLE IF NOT EXISTS pipeline_runs (
 );
 
 -- ---------------------------------------------------------------------------
--- VIEW: one tidy row per metro, ready for analysis and dashboards.
+-- VIEW metro_summary: one tidy row per metro (housing + job market).
 -- A view is a saved query: it always reflects the latest loaded data.
 -- ---------------------------------------------------------------------------
 DROP VIEW IF EXISTS metro_summary;
@@ -69,26 +90,37 @@ jobs AS (
     FROM months
     GROUP BY cbsa_code
 ),
-pay AS (
-    -- Pivot: one column per occupation, latest year only
-    SELECT cbsa_code,
-           MAX(CASE WHEN occupation_code = '000000' THEN median_annual_wage END) AS wage_all_jobs,
-           MAX(CASE WHEN occupation_code = '151211' THEN median_annual_wage END) AS wage_computer_systems_analyst,
-           MAX(CASE WHEN occupation_code = '151232' THEN median_annual_wage END) AS wage_it_support,
-           MAX(CASE WHEN occupation_code = '152051' THEN median_annual_wage END) AS wage_data_scientist,
-           MAX(CASE WHEN occupation_code = '131111' THEN median_annual_wage END) AS wage_management_analyst,
-           MAX(CASE WHEN occupation_code = '151244' THEN median_annual_wage END) AS wage_sysadmin
+all_jobs AS (
+    SELECT cbsa_code, employment AS total_jobs, median_annual_wage AS median_wage_all_jobs
     FROM wages
-    WHERE year = (SELECT MAX(year) FROM wages)
-    GROUP BY cbsa_code
+    WHERE occupation_code = '000000' AND year = (SELECT MAX(year) FROM wages)
 )
-SELECT m.cbsa_code, m.name, m.primary_state, m.population,
+SELECT m.cbsa_code, m.name, m.tax_state, m.population,
        m.median_household_income, m.median_gross_rent, m.median_home_value,
        m.rent_pct_of_income,
        ROUND(1.0 * m.median_home_value / m.median_household_income, 2) AS home_price_to_income,
        j.unemployment_12mo_avg, j.unemployment_change_1yr,
-       p.wage_all_jobs, p.wage_computer_systems_analyst, p.wage_it_support,
-       p.wage_data_scientist, p.wage_management_analyst, p.wage_sysadmin
+       a.total_jobs, a.median_wage_all_jobs
 FROM metros m
 LEFT JOIN jobs j USING (cbsa_code)
-LEFT JOIN pay  p USING (cbsa_code);
+LEFT JOIN all_jobs a USING (cbsa_code);
+
+-- ---------------------------------------------------------------------------
+-- VIEW metro_job: one row per metro x occupation, with real-dollar measures.
+-- ---------------------------------------------------------------------------
+DROP VIEW IF EXISTS metro_job;
+CREATE VIEW metro_job AS
+SELECT s.cbsa_code, s.name, s.tax_state, s.population,
+       w.occupation_code, w.occupation_name,
+       w.employment, w.jobs_per_1000, w.location_quotient,
+       w.median_annual_wage, w.median_top_coded,
+       t.federal_income_tax, t.state_income_tax, t.payroll_tax, t.take_home_pay,
+       s.median_gross_rent,
+       t.take_home_pay - s.median_gross_rent * 12                     AS left_after_tax_and_rent,
+       ROUND(100.0 * s.median_gross_rent * 12 / t.take_home_pay, 1)  AS rent_pct_of_take_home,
+       s.unemployment_12mo_avg, s.unemployment_change_1yr,
+       s.median_home_value, s.home_price_to_income
+FROM wages w
+JOIN metro_summary s USING (cbsa_code)
+LEFT JOIN take_home t ON t.cbsa_code = w.cbsa_code AND t.occupation_code = w.occupation_code
+WHERE w.year = (SELECT MAX(year) FROM wages);

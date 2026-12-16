@@ -1,19 +1,20 @@
 # Where-to-Live Explorer
 
-Compare U.S. metro areas by what matters to you, including rent, pay in your field, and job market strength, using free government data.
+See what you'd actually keep after taxes and rent in 393 U.S. metro areas, for 800+ jobs, using free government data and an open-source tax model.
 
 > **Status:** Stages 1–4 built. **Live site:** https://mattstephens-collab.github.io/where-to-live-explorer/
 
 ## Goal
-Help anyone weighing a move answer: *"Where would my paycheck go furthest, and where is my field hiring?"*
+Help anyone weighing a move answer: *"Where would my paycheck go furthest, and where is my field hiring?"*, with real dollar amounts and rates rather than made-up scores.
 
 ## Roadmap
 | Stage | What | Status |
 |---|---|---|
 | 1 | Set up repo and cloud development workflow | ✅ Done |
 | 2 | Automated pipeline: Census + BLS data → SQLite | ✅ Done |
-| 3 | SQL/Python analysis and a "fit score" that ranks metros | ✅ Done: see [FINDINGS](analysis/FINDINGS.md) |
+| 3 | SQL/Python analysis of pay, taxes, rent and jobs | ✅ Done: see [FINDINGS](analysis/FINDINGS.md) |
 | 4 | Public website (GitHub Pages) | ✅ Done |
+| 4b | All 800+ occupations, 2026 take-home pay, rankings on real numbers only | ✅ Done |
 | 5 | Power BI dashboard, social content test, 2021–2025 Census update | ⏳ Planned |
 
 ## Data sources (all public)
@@ -21,19 +22,23 @@ Help anyone weighing a move answer: *"Where would my paycheck go furthest, and w
 |---|---|---|
 | [Census Bureau, American Community Survey 5-year](https://www.census.gov/data/developers/data-sets/acs-5year.html) | Population, median household income, rent, home value | Yearly (December) |
 | [BLS Local Area Unemployment Statistics](https://www.bls.gov/lau/) | Monthly unemployment rate by metro | Monthly |
-| [BLS Occupational Employment and Wage Statistics](https://www.bls.gov/oes/) | Median annual wage by metro and occupation | Yearly (spring) |
+| [BLS Occupational Employment and Wage Statistics](https://www.bls.gov/oes/) | Pay (25th/50th/75th percentile) and job counts for 825 occupations in every metro | Yearly (spring) |
+| [PolicyEngine US](https://policyengine.org) (open-source tax model) | 2026 federal income, state income and payroll taxes by state and salary | Yearly (tax law changes) |
 
 ## How it works
 ```
-Census API ─┐
-            ├─> Python (extract, clean) ─> SQLite database ─> analysis & dashboard
-BLS API ────┘                                              └─> GitHub Pages website
+Census API ──────────┐
+BLS API ─────────────┤
+BLS OEWS bulk file ──┼─> Python (extract, clean) ─> SQLite database ─> SQL analysis
+PolicyEngine taxes ──┘                                              └─> GitHub Pages website
 ```
 * **Metro areas** are matched across sources by their federal CBSA code.
 * Loads are **upserts**, so re-running the pipeline never creates duplicates.
 * Every run is logged in a `pipeline_runs` table.
-* A **GitHub Actions** workflow re-runs the pipeline monthly, exports `site/data/metros.json`, and redeploys the website, with no manual steps.
-* The **website** (`site/index.html`) is plain HTML + JavaScript with no frameworks or server. It recomputes the fit score in the browser as you move the sliders, using the same percentile method as `analysis/fit_score.py`.
+* **Take-home pay** = salary − federal income tax − state income tax − Social Security & Medicare. It's calculated for a single filer taking the standard deduction, using a table PolicyEngine builds for every state at every $1,000 of salary (`tools/build_tax_table.py`), interpolated in between.
+* A **GitHub Actions** workflow re-runs the pipeline monthly, exports the website data (`site/data/`), and redeploys the site, with no manual steps.
+* **Once a year** (each spring), BLS publishes new OEWS wages. BLS blocks automated downloads of its bulk file, so it's downloaded in a browser and converted with `python -m pipeline.oews oesmYYma.zip` into a compact file committed under `data/oews/`.
+* The **website** (`site/index.html`) is plain HTML + JavaScript with no frameworks or server. Each job's data is a separate ~20 KB file, loaded only when picked.
 
 ## Run it yourself
 1. Get free API keys: [Census](https://api.census.gov/data/key_signup.html) and [BLS](https://data.bls.gov/registrationEngine/).
@@ -43,29 +48,20 @@ BLS API ────┘                                              └─> Git
    pip install -r requirements.txt
    python -m pipeline.run_pipeline
    ```
-4. Open `data/where_to_live.db` with [DB Browser for SQLite](https://sqlitebrowser.org/). The `metro_summary` view has one tidy row per metro.
-5. Rank metros for your own priorities:
+4. Open `data/where_to_live.db` with [DB Browser for SQLite](https://sqlitebrowser.org/). The `metro_summary` view has one row per metro, and `metro_job` has one row per metro and job.
+5. Rank metros by any real measure:
    ```
-   python -m analysis.fit_score --job data_scientist --pay 50 --jobs 30 --trend 0 --homes 20
+   python -m analysis.rank_metros --job "registered nurses" --by left_after_tax_and_rent
+   python -m analysis.rank_metros --list-jobs analyst
    ```
 
-## Fit score
-Each metro gets four 0–100 percentile scores, combined using weights you choose:
-| Sub-score | Measure | Better when |
-|---|---|---|
-| Pay after rent | Your job's median salary − 12 × median rent | Higher |
-| Job market | 12-month average unemployment | Lower |
-| Job trend | Change in unemployment vs. the prior year | Falling |
-| Home affordability | Median home value ÷ median household income | Lower |
-
-Percentiles put dollars, percentages, and ratios on the same 0–100 scale, so the weights mean what they say.
-
-## What's in the database (first run, December 2026)
+## What's in the database (December 2026)
 | Table | Rows | Coverage |
 |---|---|---|
 | `metros` | 393 | Every U.S. metro area, ACS 2020–2024 5-year estimates |
 | `unemployment` | ~13,000 | Monthly rate for all 393 metros, Jan 2024 – Oct 2026 |
-| `wages` | 2,210 | May 2025 median wage, 6 occupations; some small-metro values suppressed by BLS |
+| `wages` | 141,408 | May 2025 pay and job counts, 825 occupations × 393 metros (where BLS publishes them) |
+| `take_home` | 138,153 | 2026 taxes and take-home pay for each median salary (Puerto Rico excluded) |
 
 ## Lessons learned
 *(Updated as the project goes.)*
@@ -73,4 +69,7 @@ Percentiles put dollars, percentages, and ratios on the same 0–100 scale, so t
 * **Government APIs need keys now.** Both the Census and BLS APIs refused anonymous requests. Keys live in environment variables and GitHub secrets, never in the code.
 * **Data sources don't always agree on IDs.** BLS files some multi-state metros under a different state than the one listed first in the Census name (e.g. Davenport, IA-IL is filed under Illinois). The first run missed 2 metros; trying every state in the name fixed it.
 * **Seasonality matters.** BLS metro unemployment isn't seasonally adjusted, so I compare 12-month averages instead of single months.
-* **APIs have limits.** The BLS API serves only the latest year of wage data, so wage history builds up run by run.
+* **APIs have limits.** The BLS API allows only a limited number of series per day, which isn't enough for 825 jobs × 393 metros (about 300,000 series). I switched to BLS's annual bulk file, which has the same numbers in one download.
+* **Respect data providers' rules.** BLS blocks bots that don't identify themselves, so the yearly file is downloaded by hand instead of faking a browser.
+* **Scores hide the story; real numbers tell it.** An early version ranked metros with a 0–100 weighted score. Real dollar figures (what you keep after taxes and rent) are easier to explain and to trust.
+* **Taxes change the answer.** San Jose pays analysts the most, but after California income tax and rent, Providence, Seattle and Dallas come out ahead.

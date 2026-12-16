@@ -46,19 +46,5 @@ ACS_VARIABLES = {
 }
 
 # --- BLS ---------------------------------------------------------------------
-# Occupations to pull wages for (SOC code -> name). "000000" is all jobs.
-# Add or remove occupations here to change what the explorer covers.
-OCCUPATIONS = {
-    "000000": "All occupations",
-    "151211": "Computer Systems Analysts",
-    "151232": "Computer User Support Specialists",
-    "152051": "Data Scientists",
-    "131111": "Management Analysts",
-    "151244": "Network and Computer Systems Administrators",
-}
-
 # How many years of monthly unemployment data to keep.
 UNEMPLOYMENT_YEARS = 3
-# How many years of annual wage data to request. Note: the BLS API only
-# serves the most recent year of OEWS wages, so history builds up over time.
-WAGE_YEARS = 3

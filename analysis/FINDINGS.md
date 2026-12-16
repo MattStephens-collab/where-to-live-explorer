@@ -1,32 +1,42 @@
-# Findings: Stage 3 analysis
+# Findings
 
-*Data: Census ACS 2020–2024 5-year estimates (rent, income, home values), BLS May 2025 wages, and BLS monthly unemployment through October 2026. Covers the 56 U.S. metros with 1M+ people unless noted. Queries are in [`sql/analysis_questions.sql`](../sql/analysis_questions.sql).*
+*Data: BLS May 2025 wages for 825 occupations, 2026 federal, state and payroll taxes (PolicyEngine US; single filer, standard deduction), Census ACS 2020–2024 5-year estimates (rent, income, home values), and BLS monthly unemployment through October 2026. Covers the 56 U.S. metros with 1M+ people unless noted. Queries are in [`sql/analysis_questions.sql`](../sql/analysis_questions.sql).*
 
-## 1. Big paychecks mostly keep up with big rents
-For computer systems analysts, **San Jose** leaves the most pay after a year of median rent ($157,140 salary − $34,080 rent = **$123,060**). Next come Providence ($112,896) and Seattle ($109,690). Across all 393 metros, pay and rent rise together: the correlation is 0.63 for analyst wages and 0.69 for all jobs. So expensive cities still tend to come out ahead on raw dollars.
+**"Left after tax and rent"** = take-home pay (salary minus federal income, state income and payroll taxes) minus 12 months of median rent.
 
-## 2. Raw dollars aren't the whole story
-When the job market and home prices count too, using the default fit score (40% pay after rent, 25% low unemployment, 10% improving job market, 25% affordable homes), the Midwest takes the top spots for a computer systems analyst:
+## 1. Taxes reshuffle the rankings
+Before taxes, San Jose pays computer systems analysts the most by far ($157,140). After taxes and rent, **Providence ($78,961 left)**, **Seattle ($78,643)** and **Dallas–Fort Worth ($75,640)** all come out ahead of San Jose ($74,366). San Jose analysts pay $10,225 in California income tax. Seattle and Dallas analysts pay none, because Washington and Texas have no state income tax.
 
-| Rank | Metro | Fit score | Salary | Median rent | Unemployment (12-mo avg) | Home price ÷ income |
-|---|---|---|---|---|---|---|
-| 1 | Cleveland, OH | 79.3 | $101,540 | $1,050 | 3.10% | 3.05 |
-| 2 | Cincinnati, OH-KY-IN | 78.9 | $103,450 | $1,105 | 3.64% | 3.19 |
-| 3 | Columbus, OH | 76.2 | $107,230 | $1,274 | 3.38% | 3.67 |
-| 4 | Indianapolis, IN | 73.7 | $101,890 | $1,191 | 3.08% | 3.33 |
-| 5 | Atlanta, GA | 73.0 | $119,090 | $1,672 | 3.38% | 4.10 |
+| Metro | Median salary | Take-home pay | Yearly rent | Left after tax and rent |
+|---|---|---|---|---|
+| Providence, RI-MA | $128,580 | $94,645 | $15,684 | $78,961 |
+| Seattle, WA | $133,690 | $102,643 | $24,000 | $78,643 |
+| Dallas–Fort Worth, TX | $122,520 | $95,008 | $19,368 | $75,640 |
+| San Jose, CA | $157,140 | $108,446 | $34,080 | $74,366 |
+| Houston, TX | $113,440 | $88,635 | $17,160 | $71,475 |
 
-## 3. Ohio's job markets improved the most
-Over the past year, the 12-month average unemployment rate fell the most in **Columbus (−1.02 points)**, **Cleveland (−0.95)** and **Cincinnati (−0.82)**.
+## 2. For the typical worker, Seattle leads
+Across all jobs, the median worker in **Seattle** keeps **$35,912** after tax and rent. Next come Washington, DC ($31,272) and Hartford, CT ($31,035). At the bottom are **Riverside, CA ($18,032)**, Orlando ($18,526) and Miami ($18,834), where pay is low relative to rent.
+
+## 3. State income tax ranges from $0 to $4,000+ for a typical worker
+A median worker in Portland, OR pays **$4,127** a year in state income tax (6.8% of pay), the most of any large metro. In Texas, Florida, Washington, Nevada and Tennessee, they pay $0.
 
 ## 4. Florida and California are hardest on renters
-In **Miami**, the median renter household spends **37.9%** of its income on rent, the highest of any large metro. Orlando (35.0%) and Riverside, CA (34.4%) follow. Anything over 30% is the usual "cost-burdened" line.
+The median renter household in **Miami** spends **37.9%** of its income on rent. Orlando (35.0%) and Riverside, CA (34.4%) follow. 30% is the usual "cost-burdened" line.
 
-## 5. Homes are furthest out of reach in coastal California
-In Los Angeles, the median home costs **9.1×** the median household income. San Jose (8.9×), Honolulu (8.5×) and San Francisco (8.4×) are close behind. The traditional "affordable" benchmark is about 3×.
+## 5. Ohio's job markets improved the most
+The 12-month average unemployment rate fell **1.02 points in Columbus**, 0.95 in Cleveland and 0.82 in Cincinnati, compared with the year before.
+
+## 6. Homes are furthest out of reach in coastal California
+In Los Angeles, the median home costs **9.1×** the median household income. San Jose (8.9×), Honolulu (8.5×) and San Francisco (8.4×) are close behind. About 3× is the traditional "affordable" benchmark.
+
+## 7. Analyst jobs cluster around government and defense hubs
+Computer systems analysts make up the biggest share of jobs in **Lexington Park, MD** and **Huntsville, AL**, at 2.9× the national average for each. Among large metros, **Seattle** has the highest concentration (2.7×).
 
 ## Caveats (read before quoting these numbers)
-* **Pay after rent ignores taxes**, utilities beyond rent, and other living costs. It's a comparison tool, not a budget.
-* **The data covers different years.** Rent and income come from the 2020–2024 survey average, while wages are from 2025. Since rents rose during that time, recent rent is likely higher than shown. The 2021–2025 Census release will update this.
-* **Medians hide a lot.** Neighborhoods within a metro vary widely.
-* **Some outliers are worth a closer look.** For example, the BLS shows IT support specialists in Sacramento earning a median of $106,040, 77% above the metro's all-jobs median. That may reflect the large number of state-government IT jobs there.
+* **Taxes cover a single filer with no dependents** taking the standard deduction. Families, homeowners and people with other income will pay different amounts.
+* **City income taxes are not included.** This matters in New York City, Philadelphia and many Ohio cities, so take-home pay there is somewhat lower than shown.
+* **Multi-state metros use one state's taxes**, whichever state BLS lists first for the metro (e.g. New York, not New Jersey, for the NYC metro).
+* **The data covers different years.** Rent comes from the 2020–2024 survey average, so current rents are likely higher. Wages are from 2025 and taxes from 2026.
+* **Puerto Rico** metros have no take-home figures, because the tax model doesn't cover Puerto Rico's tax system.
+* **Medians hide a lot.** Pay varies with experience, and rent varies by neighborhood.

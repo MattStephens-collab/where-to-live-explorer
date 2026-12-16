@@ -1,8 +1,7 @@
 """Extract + transform + load jobs data from the Bureau of Labor Statistics API.
 
-Two BLS programs are used:
-  * LAUS (Local Area Unemployment Statistics): monthly unemployment rate by metro
-  * OEWS (Occupational Employment and Wage Statistics): annual wages by metro and job
+LAUS (Local Area Unemployment Statistics): monthly unemployment rate by metro.
+(Wages come from the BLS OEWS bulk file instead; see pipeline/oews.py.)
 Docs: https://www.bls.gov/developers/
 """
 import re
@@ -31,12 +30,6 @@ STATE_FIPS = {
 def unemployment_series_id(state_abbr, cbsa_code):
     # LAU + MT (metro) + state + CBSA + 000000 + 03 (unemployment rate)
     return f"LAUMT{STATE_FIPS[state_abbr]}{cbsa_code}00000003"
-
-
-def wage_series_id(cbsa_code, occupation_code):
-    # OE + U (not seasonally adjusted) + M (metro) + area (7 digits)
-    # + industry 000000 (all) + occupation + 13 (annual median wage)
-    return f"OEUM00{cbsa_code}000000{occupation_code}13"
 
 
 def _to_number(value, as_type=float):
@@ -110,31 +103,6 @@ def load_unemployment(conn, metros):
            VALUES (?, ?, ?, ?, ?)
            ON CONFLICT(cbsa_code, year, month) DO UPDATE SET
                rate_pct = excluded.rate_pct, preliminary = excluded.preliminary""",
-        rows,
-    )
-    conn.commit()
-    return len(rows)
-
-
-def load_wages(conn, metros):
-    end_year = date.today().year
-    start_year = end_year - config.WAGE_YEARS
-    id_to_key = {
-        wage_series_id(cbsa, occ): (cbsa, occ)
-        for cbsa, _ in metros for occ in config.OCCUPATIONS
-    }
-    data = fetch_series(list(id_to_key), start_year, end_year)
-    rows = []
-    for series_id, points in data.items():
-        cbsa, occ = id_to_key[series_id]
-        for p in points:
-            rows.append((cbsa, occ, config.OCCUPATIONS[occ], int(p["year"]),
-                         _to_number(p["value"], int)))
-    conn.executemany(
-        """INSERT INTO wages (cbsa_code, occupation_code, occupation_name, year, median_annual_wage)
-           VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT(cbsa_code, occupation_code, year) DO UPDATE SET
-               median_annual_wage = excluded.median_annual_wage""",
         rows,
     )
     conn.commit()
