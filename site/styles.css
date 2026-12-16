@@ -280,3 +280,4 @@ dialog#detail { overflow: hidden; }
   .cmp-table td { font-size: 15px; font-variant-numeric: tabular-nums; }
   .cmp-table .btn.small { margin: 6px auto 0; }
 }
+footer .disclaimer { font-size: 12px; max-width: 760px; }

@@ -49,6 +49,12 @@ PolicyEngine taxes ──┘                                              └─
 * **Once a year** (each spring), BLS publishes new OEWS wages. BLS blocks automated downloads of its bulk file, so it's downloaded in a browser and converted with `python -m pipeline.oews oesmYYma.zip` into a compact file committed under `data/oews/`.
 * The **website** (`site/index.html`, `site/app.js`, `site/styles.css`) is plain HTML + JavaScript with no frameworks or server. Each job's data is a separate ~20 KB file, loaded only when picked.
 
+## Sharing and usage counts
+
+- **Share / Save as picture** (city sheet): `site/share.js` draws a 1200×630 summary card on a `<canvas>` in the browser, from the same numbers shown on screen. On phones, Share opens the system share menu with the picture and link; on computers it copies a one-line summary plus the link. The link carries every setting in the URL, so the person who opens it sees the same view.
+- **Usage counts** (`site/analytics.js`): off until the `wtl-analytics` meta tag in `site/index.html` is filled in, for example `goatcounter:yourcode` ([GoatCounter](https://www.goatcounter.com), free for non-commercial use) or `plausible:yourdomain.com`. Neither uses cookies. Events counted: `city_open`, `compare_add`, `view`, `share`, `save_image`. Add `?debug` to the page address to see events in the browser console.
+- **Search engines**: the home page carries schema.org `Dataset` markup naming the government sources.
+
 ## Run it yourself
 1. Get free API keys: [Census](https://api.census.gov/data/key_signup.html) and [BLS](https://data.bls.gov/registrationEngine/).
 2. Copy `.env.example` to `.env` and paste in your keys.
