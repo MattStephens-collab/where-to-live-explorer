@@ -31,6 +31,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+      # Phones (especially iPhone Safari) can keep old copies of styles.css and app.js after
+      # an update. Adding ?v=<commit> to each CSS/JS link makes every deploy look like a new
+      # file, so browsers fetch the fresh one. Only the published copy changes, not the repo.
+      - name: Stamp CSS and JS links with this version
+        run: |
+          V="${GITHUB_SHA::7}"
+          find site -name '*.html' -exec sed -i -E "s/((href|src)=\"[^\"?:]+\.(css|js))\"/\1?v=${V}\"/g" {} +
+          grep -o 'app.js[^"]*' site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
