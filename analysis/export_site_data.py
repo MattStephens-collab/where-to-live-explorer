@@ -146,12 +146,14 @@ def main():
     fmr_year = conn.execute("SELECT MAX(year) FROM fair_market_rents").fetchone()[0]
     y, m = conn.execute(
         "SELECT year, month FROM unemployment ORDER BY year DESC, month DESC LIMIT 1").fetchone()
+    rpp_year = conn.execute("SELECT MAX(year) FROM price_parities").fetchone()[0]
     tax_year, _ = load_grid()
     sources = {
         "census_acs_5yr": f"{acs_year - 4}–{acs_year}",
         "bls_wages": f"May {wage_year}",
         "hud_fmr": f"FY{fmr_year}",
         "tax_year": tax_year,
+        "bea_rpp": rpp_year,
         "bls_unemployment_through": f"{y}-{m:02d}",
     }
     n_metros = export_metros(conn, sources)

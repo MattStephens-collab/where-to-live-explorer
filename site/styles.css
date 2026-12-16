@@ -239,3 +239,31 @@ td:nth-child(2) { white-space: normal; }
   .hero svg { max-height: 150px; }
   .steps li { font-size: 13px; }
 }
+
+/* ---------- ranking settings ---------- */
+details.more-settings { margin-top: 12px; border-top: 1px solid var(--border); }
+details.more-settings summary { list-style: none; justify-content: space-between; gap: 10px; padding: 4px 0; }
+details.more-settings summary::-webkit-details-marker { display: none; }
+.sum-text { font-size: 16px; }
+.sum-note { font-weight: 400; font-size: 13px; color: var(--text-secondary); }
+.chev { width: 30px; height: 30px; flex: none; padding: 4px; border-radius: 50%; background: var(--surface-2); color: var(--text-primary); transition: transform .2s; }
+details[open] > summary .chev { transform: rotate(180deg); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 38px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-1);
+        color: var(--text-primary); font: inherit; font-size: 14px; cursor: pointer; }
+.chip.on { background: color-mix(in srgb, var(--accent) 14%, var(--surface-1)); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.limits { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+@media (min-width: 1000px) { .limits { grid-template-columns: repeat(5, 1fr); } }
+.limit span { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; }
+.limit select { font-size: 16px; padding-left: 10px; }
+.places { display: block; font-size: 12px; color: var(--text-secondary); font-weight: 400; white-space: normal; }
+.card-places { margin: 0 0 0 40px; font-size: 13px; }
+th.sortable:hover { color: var(--accent); }
+th.sorted { color: var(--accent); }
+
+/* iPhone: size the city sheet to the visible screen (dvh excludes Safari's toolbars) and scroll inside it */
+dialog#detail { overflow: hidden; }
+@media (max-width: 760px) {
+  dialog#detail { position: fixed; inset: auto 0 0 0; margin: 0; max-height: 88vh; max-height: 88dvh; }
+  dialog#detail .sheet-body { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+}

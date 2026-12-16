@@ -22,7 +22,7 @@
   <div>
     <h1>Where would your paycheck go furthest?</h1>
     <p>See what you'd actually keep after 2026 taxes and rent in 393 U.S. metro areas, for 800+ jobs or your own salary.
-      Every number comes from the U.S. Census Bureau, the Bureau of Labor Statistics and HUD.</p>
+      Every number comes from the Census Bureau, the Bureau of Labor Statistics, HUD and BEA.</p>
     <ol class="steps">
       <li><b>1</b> Pick your job or enter your pay</li>
       <li><b>2</b> Choose what matters</li>
@@ -86,8 +86,9 @@
       <p class="hint hidden" id="salary-hint"></p>
     </div>
   </div>
-  <details class="more-settings" style="margin-top:8px" open>
-    <summary>Ranking &amp; filters</summary>
+  <details class="more-settings" id="rank-settings" open>
+    <summary><span class="sum-text">Ranking &amp; filters<span class="sum-note" id="rank-note"></span></span>
+      <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
     <div class="controls">
       <div class="field">
         <label for="rankby">Rank cities by</label>
@@ -101,11 +102,15 @@
           <option value="unemployment_12mo_avg">Unemployment rate (lowest)</option>
           <option value="unemployment_change_1yr">Job market trend (most improved)</option>
           <option value="home_price_to_income">Home price ÷ income (lowest)</option>
+          <option value="take_home_real">Take-home at U.S.-average prices</option>
+          <option value="rpp_all">Cost of living (lowest prices)</option>
+          <option value="taxes">Total taxes (lowest)</option>
         </select>
       </div>
       <div class="field">
         <label for="rentsrc">Rent to use</label>
         <select id="rentsrc">
+          <option value="auto">HUD 2026 rent: 1 bedroom single, 2 bedrooms couple</option>
           <option value="fmr1">2026 HUD Fair Market Rent, 1 bedroom</option>
           <option value="fmr2">2026 HUD Fair Market Rent, 2 bedrooms</option>
           <option value="census">Census median rent (2020–2024 average)</option>
@@ -124,6 +129,16 @@
         <label for="search">Find a city or state</label>
         <input id="search" type="search" placeholder="e.g. Denver or TX" autocomplete="off">
       </div>
+    </div>
+    <div class="field" style="margin-top:14px">
+      <span class="label" id="also-label">Also rank on <span class="muted">(optional, up to 3 more)</span></span>
+      <div class="chips" id="also" role="group" aria-labelledby="also-label"></div>
+      <p class="hint">With more than one, cities are ordered by their average place.</p>
+    </div>
+    <div class="field" style="margin-top:14px">
+      <span class="label">Must-haves</span>
+      <div class="limits" id="limits"></div>
+      <p class="hint" id="limits-hint"></p>
     </div>
     <label class="check"><input type="checkbox" id="citytax" checked>
       <span>Include city or county income tax (assumes you live in the main city, e.g. Columbus, Detroit, New York City)</span></label>
@@ -149,14 +164,14 @@
         <th data-k="rent_yearly">Rent / yr</th><th data-k="left">Left after taxes &amp; rent</th>
         <th data-k="rent_pct">Rent % of take-home</th><th data-k="employment">Jobs in field</th>
         <th data-k="unemployment_12mo_avg">Unemploy&shy;ment</th><th data-k="unemployment_change_1yr">1-yr change</th>
-        <th data-k="home_price_to_income">Home price ÷ income</th><th aria-label="Compare"></th>
+        <th data-k="home_price_to_income">Home price ÷ income</th><th data-k="rpp_all">Prices vs. U.S.</th><th aria-label="Compare"></th>
       </tr></thead>
       <tbody id="rows"></tbody>
     </table>
   </div>
   <div class="cards" id="cards"></div>
   <button class="btn more" id="more">Show all</button>
-  <p class="hint">Tap a city for its full breakdown, pay range, job market trend and top jobs. Tap ☆ to add it to Compare (up to 3).</p>
+  <p class="hint">Tap a column heading to rank by it. Tap a city for its full breakdown, pay range, job market trend and top jobs. Tap ☆ to add it to Compare (up to 3).</p>
 </section>
 
 <section class="card hidden" id="view-map" aria-labelledby="map-title">
@@ -178,6 +193,8 @@
     <li><b>Taxes</b>: <span data-src="tax_year"></span> federal income tax, state income tax, city/county income tax (where the main city has one) and Social Security &amp; Medicare.
       These assume the standard deduction and no children. Couples file jointly, and "2 incomes" means two earners with the same pay. Calculated with the open-source <a href="https://policyengine.org">PolicyEngine</a> tax model, with city rates from official city sources.</li>
     <li><b>Rent</b>: HUD <span data-src="hud_fmr"></span> Fair Market Rent (what a typical, modest apartment rents for, including utilities), or the Census median rent for <span data-src="census_acs_5yr"></span>.</li>
+    <li><b>Cost of living</b>: BEA Regional Price Parities for <span data-src="bea_rpp"></span>, which compare each metro's prices for goods, rent, utilities and services with the U.S. average. "Take-home at U.S.-average prices" divides take-home pay by that index. It isn't applied to "money left after rent", because the index already includes rent.</li>
+    <li><b>Ranking</b>: with one measure, cities are listed best to worst. With several, each city's place on each measure is averaged (equal weight), and ties go to the first measure. Must-haves remove cities first. The default needs at least 100 people in your job, because pay figures from a handful of workers are unreliable.</li>
     <li><b>Unemployment</b>: 12-month average through <span data-src="bls_unemployment_through"></span>. "1-yr change" compares it with the 12 months before.</li>
     <li>Not every job is published in every metro, and Puerto Rico has no tax figures. Medians hide a lot, because pay and rent vary by experience and neighborhood.</li>
   </ul>
@@ -187,7 +204,8 @@
   <p>Data: <a href="https://www.bls.gov/oes/">BLS Occupational Employment &amp; Wage Statistics</a>,
     <a href="https://www.bls.gov/lau/">BLS Local Area Unemployment Statistics</a>,
     <a href="https://www.huduser.gov/portal/datasets/fmr.html">HUD Fair Market Rents</a>,
-    <a href="https://www.census.gov/data/developers/data-sets/acs-5year.html">Census ACS 5-year</a>, taxes via
+    <a href="https://www.census.gov/data/developers/data-sets/acs-5year.html">Census ACS 5-year</a>,
+    <a href="https://www.bea.gov/data/prices-inflation/regional-price-parities-state-and-metro-area">BEA Regional Price Parities</a>, taxes via
     <a href="https://policyengine.org">PolicyEngine US</a>. Updated monthly · data generated <span id="generated"></span> ·
     <a href="https://github.com/MattStephens-collab/where-to-live-explorer">Source code</a></p>
 </footer>
