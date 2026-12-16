@@ -1,0 +1,6 @@
+# Local database and secrets never go into Git
+data/*.db
+.env
+__pycache__/
+*.pyc
+.venv/
