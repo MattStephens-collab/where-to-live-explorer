@@ -315,3 +315,14 @@ dialog#filters::backdrop { background: rgba(0,0,0,.45); }
   .stat { padding: 8px 10px; }
   .stat b { font-size: 18px; }
 }
+
+/* ---------- job offer check ---------- */
+.offer { background: var(--surface-2); border-radius: 12px; padding: 14px; margin-bottom: 18px; }
+.offer h3 { margin: 0 0 4px; font-size: 16px; }
+.offer-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
+@media (min-width: 640px) { .offer-grid { grid-template-columns: 1fr 1.3fr 1.3fr; } }
+.offer-result { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.offer-result div { background: var(--surface-1); border-radius: 12px; padding: 10px 12px; }
+.offer-result span { display: block; font-size: 13px; color: var(--text-secondary); }
+.offer-result b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+.offer-result small { font-size: 13px; color: var(--text-secondary); }

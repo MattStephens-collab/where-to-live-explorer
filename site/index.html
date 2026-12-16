@@ -185,6 +185,17 @@
 
 <section class="card hidden" id="view-compare" aria-labelledby="cmp-title">
   <h2 id="cmp-title">Compare cities</h2>
+  <div class="offer" id="offer">
+    <h3>Job offer check</h3>
+    <p class="hint" style="margin-top:0">What would you need to earn in another city to come out the same?</p>
+    <div class="offer-grid">
+      <label class="field"><span class="label">I earn (or am offered)</span>
+        <span class="money-input"><span>$</span><input id="offer-sal" type="text" inputmode="numeric" placeholder="e.g. 85,000"></span></label>
+      <label class="field"><span class="label">in</span><select id="offer-a"></select></label>
+      <label class="field"><span class="label">Moving to</span><select id="offer-b"></select></label>
+    </div>
+    <div id="offer-out" aria-live="polite"></div>
+  </div>
   <div id="compare"></div>
 </section>
 
