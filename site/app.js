@@ -306,6 +306,8 @@ function syncControls() {
   Object.keys(LIMITS).forEach((k) => ($("#lim-" + k).value = String(state.limits[k])));
   const nLim = Object.entries(LIMITS).filter(([k, L]) => state.limits[k] && !(k === "jobs" && L.def === state.limits[k])).length;
   $("#limits-hint").textContent = `${PASSING} of ${SIZED} metro areas pass.` + (state.limits.jobs ? " Jobs counts come from BLS for the job you picked." : "");
+  $("#mbar-note").textContent = state.ranks.map((k) => SHORT[k]).join(" + ") + ` · ${PASSING} cities`;
+  $("#filters-done").textContent = PASSING ? `Show ${PASSING} cities` : "No cities pass. Loosen a must-have";
   $("#rank-note").textContent = " · " + state.ranks.map((k) => SHORT[k]).join(" + ") + (nLim ? ` · ${nLim} must-have${nLim > 1 ? "s" : ""}` : "");
   $("#rentsrc").value = state.rentsrc;
   $("#minpop").value = String(state.minpop);
@@ -452,6 +454,7 @@ function renderCompare() {
   const badge = $("#cmp-count");
   badge.textContent = state.cmp.length;
   badge.classList.toggle("hidden", !state.cmp.length);
+  renderOffer();
   const box = $("#compare");
   const picked = state.cmp.map((c) => ROWS.find((r) => r.cbsa_code === c)).filter(Boolean);
   const options = ROWS.slice().sort((a, b) => a.name.localeCompare(b.name))
@@ -502,6 +505,57 @@ function renderCompare() {
     <div class="cmp-links">${picked.map((r) => `<button class="btn" data-open="${r.cbsa_code}">${esc(shortName(r.name))} details</button>`).join("")}</div>
     ${adder}`;
 }
+// ---------- job offer check ----------
+// Same household, rent and city-tax settings as the rest of the page.
+const offer = { a: null, b: null, sal: null };
+function leftAt(m, gross) {
+  const t = taxesFor(m, gross), rent = rentMonthly(m);
+  if (!t || rent == null) return null;
+  return { take: gross - t.total, left: gross - t.total - rent * 12 };
+}
+// Find the pay in city m where f(pay) reaches target. f rises with pay, so halve the range until close.
+function solvePay(m, f, target) {
+  let lo = 0, hi = 5e6;
+  if (f(hi) == null || f(hi) < target) return null;
+  for (let i = 0; i < 60 && hi - lo > 1; i++) { const mid = (lo + hi) / 2; f(mid) < target ? (lo = mid) : (hi = mid); }
+  return hi;
+}
+function fillOffer() {
+  const opts = METROS.slice().sort((a, b) => a.name.localeCompare(b.name))
+    .filter((m) => m.tax_state && TAX.jurisdictions[m.tax_state])
+    .map((m) => `<option value="${m.cbsa_code}">${esc(m.name)}</option>`).join("");
+  $("#offer-a").innerHTML = opts; $("#offer-b").innerHTML = opts;
+}
+function renderOffer() {
+  const top = VISIBLE.filter((r) => r.rank);
+  offer.a ||= state.cmp[0] || "35620";
+  offer.b ||= state.cmp[1] || top[0]?.cbsa_code || "19100";
+  $("#offer-a").value = offer.a; $("#offer-b").value = offer.b;
+  const A = BY_CODE[offer.a], B = BY_CODE[offer.b];
+  let sal = offer.sal;
+  if (!sal) {
+    const r = ROWS.find((x) => x.cbsa_code === offer.a);
+    sal = state.pay === "mine" && state.salary ? state.salary : r?.salary;
+    $("#offer-sal").placeholder = sal ? sal.toLocaleString("en-US") : "e.g. 85,000";
+  }
+  const out = $("#offer-out");
+  if (!A || !B || !sal) { out.innerHTML = `<p class="hint">Enter a salary to compare.</p>`; return; }
+  const a = leftAt(A, sal);
+  if (!a) { out.innerHTML = `<p class="hint">No tax or rent figures for one of these areas.</p>`; return; }
+  const needLeft = solvePay(B, (g) => leftAt(B, g)?.left, a.left);
+  const realA = A.rpp_all ? (a.take * 100) / A.rpp_all : null;
+  const needReal = realA != null && B.rpp_all ? solvePay(B, (g) => (leftAt(B, g)?.take * 100) / B.rpp_all, realA) : null;
+  const diff = (v) => { const d = (v / sal - 1) * 100; return `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(0)}%`; };
+  const nameA = esc(shortName(A.name)), nameB = esc(shortName(B.name));
+  out.innerHTML = `
+    <div class="offer-result">
+      <div><span>To keep the same money after taxes &amp; rent</span><b>${money(needLeft)}</b><small>${needLeft ? diff(needLeft) + " vs. " + money(sal) : "—"}</small></div>
+      <div><span>To keep the same buying power (all prices)</span><b>${money(needReal)}</b><small>${needReal ? diff(needReal) + " vs. " + money(sal) : "No BEA price data"}</small></div>
+    </div>
+    <p class="hint">${money(sal)} in ${nameA} leaves ${money(a.left)} a year (${money(a.left / 12)}/mo) after taxes and ${esc(rentLabel().toLowerCase())} (${esc(hhLabel())}).
+      The first figure matches that in ${nameB}. The second matches take-home pay adjusted for overall local prices (BEA), which counts rent, goods and services together.</p>`;
+}
+
 function hhLabel() { return { single: "single", couple1: "couple, 1 income", couple2: "couple, 2 incomes" }[state.hh]; }
 function toggleCompare(code) {
   const i = state.cmp.indexOf(code);
@@ -583,7 +637,7 @@ async function openDetail(code) {
     </div>`;
   drawUnemployment(r);
   if (!dlg.open) { dlg.showModal(); document.documentElement.classList.add("locked"); }
-  dlg.querySelector(".sheet-body").scrollTop = 0;
+  dlg.scrollTop = 0;
 
   if (!detailCache.has(code)) detailCache.set(code, getJSON(`details/${code}.json`).catch(() => null));
   const d = await detailCache.get(code);
@@ -653,6 +707,25 @@ function closeDetail() {
   document.documentElement.classList.remove("locked");
   hideTip();
   if (state.city) { state.city = null; writeHash(); }
+}
+
+// ---------- phones: ranking settings live in a slide-up panel ----------
+const PHONE = "(max-width: 760px)";
+function placeFilters() {
+  const body = $("#rank-body"), phone = window.matchMedia(PHONE).matches;
+  const target = phone ? $("#filters-body") : $("#rank-settings");
+  if (body.parentElement !== target) target.append(body);
+  $("#rank-settings").classList.toggle("hidden", phone);
+  if (!phone && $("#filters").open) $("#filters").close();
+}
+function openFilters() {
+  $("#filters").showModal();
+  document.documentElement.classList.add("locked");
+  $("#filters").scrollTop = 0;
+}
+function closeFilters() {
+  if ($("#filters").open) $("#filters").close();
+  document.documentElement.classList.remove("locked");
 }
 
 // ---------- tooltip & toast ----------
@@ -799,6 +872,19 @@ function wire() {
   });
   $("#map").addEventListener("pointerleave", hideTip);
 
+  $("#offer-a").addEventListener("change", (e) => { offer.a = e.target.value; renderOffer(); });
+  $("#offer-b").addEventListener("change", (e) => { offer.b = e.target.value; renderOffer(); });
+  $("#offer-sal").addEventListener("input", (e) => { offer.sal = parseMoney(e.target.value); renderOffer(); });
+  $("#offer-sal").addEventListener("blur", (e) => { const v = parseMoney(e.target.value); if (v) e.target.value = v.toLocaleString("en-US"); });
+  $("#open-filters").addEventListener("click", openFilters);
+  $("#filters-close").addEventListener("click", closeFilters);
+  $("#filters-done").addEventListener("click", () => {
+    closeFilters();
+    window.scrollTo({ top: $(".tabs").offsetTop, behavior: "smooth" });
+  });
+  $("#filters").addEventListener("cancel", (e) => { e.preventDefault(); closeFilters(); });
+  $("#filters").addEventListener("click", (e) => { if (e.target === $("#filters")) closeFilters(); });
+
   const dlg = $("#detail");
   $("#detail-close").addEventListener("click", closeDetail);
   dlg.addEventListener("cancel", (e) => { e.preventDefault(); closeDetail(); });
@@ -825,9 +911,9 @@ async function main() {
 
   document.querySelectorAll("[data-src]").forEach((s) => (s.textContent = META.sources[s.dataset.src] ?? ""));
   $("#generated").textContent = META.generated;
-  // On phones, keep the ranking settings folded so the results are closer to the top.
-  if (window.innerWidth < 760) document.querySelector("details.more-settings").removeAttribute("open");
-  fillGroups(); fillJobs(); fillLimits(); wire();
+  placeFilters();
+  window.matchMedia(PHONE).addEventListener("change", placeFilters);
+  fillGroups(); fillJobs(); fillLimits(); fillOffer(); wire();
   await refresh({ reloadJob: true });
   setView(state.view);
   if (state.city && BY_CODE[state.city]) openDetail(state.city);

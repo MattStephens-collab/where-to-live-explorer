@@ -108,6 +108,7 @@
   <details class="more-settings" id="rank-settings" open>
     <summary><span class="sum-text">Ranking &amp; filters<span class="sum-note" id="rank-note"></span></span>
       <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+    <div id="rank-body">
     <div class="controls">
       <div class="field">
         <label for="rankby">Rank cities by</label>
@@ -161,6 +162,7 @@
     </div>
     <label class="check"><input type="checkbox" id="citytax" checked>
       <span>Include city or county income tax (assumes you live in the main city, e.g. Columbus, Detroit, New York City)</span></label>
+    </div>
   </details>
 </section>
 
@@ -202,6 +204,17 @@
 
 <section class="card hidden" id="view-compare" aria-labelledby="cmp-title">
   <h2 id="cmp-title">Compare cities</h2>
+  <div class="offer" id="offer">
+    <h3>Job offer check</h3>
+    <p class="hint" style="margin-top:0">What would you need to earn in another city to come out the same?</p>
+    <div class="offer-grid">
+      <label class="field"><span class="label">I earn (or am offered)</span>
+        <span class="money-input"><span>$</span><input id="offer-sal" type="text" inputmode="numeric" placeholder="e.g. 85,000"></span></label>
+      <label class="field"><span class="label">in</span><select id="offer-a"></select></label>
+      <label class="field"><span class="label">Moving to</span><select id="offer-b"></select></label>
+    </div>
+    <div id="offer-out" aria-live="polite"></div>
+  </div>
   <div id="compare"></div>
 </section>
 
@@ -238,6 +251,21 @@
   </div>
   <div class="sheet-body" id="detail-body"></div>
 </dialog>
+<!-- Phones: ranking settings open in this slide-up panel from the bar at the bottom of the screen -->
+<dialog id="filters" class="sheet" aria-labelledby="filters-title">
+  <div class="sheet-head">
+    <h3 id="filters-title">Ranking &amp; filters</h3>
+    <button class="close" id="filters-close" aria-label="Close">×</button>
+  </div>
+  <div class="sheet-body" id="filters-body"></div>
+  <div class="sheet-foot"><button class="btn primary wide" id="filters-done">Show cities</button></div>
+</dialog>
+<div class="mbar" id="mbar">
+  <button type="button" id="open-filters">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <span><b>Rank &amp; filter</b><small id="mbar-note"></small></span>
+  </button>
+</div>
 <div class="tooltip" id="tip"></div>
 <script src="analytics.js"></script>
 <script src="app.js"></script>

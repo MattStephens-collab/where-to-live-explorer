@@ -222,8 +222,6 @@ body.loading #view-list, body.loading #view-map { opacity: .55; transition: opac
   .stack-legend { font-size: 13px; }
 }
 button, select, input, a { -webkit-tap-highlight-color: transparent; }
-dialog#detail[open] { display: flex; flex-direction: column; }
-dialog#detail .sheet-body { flex: 1; min-height: 0; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .cmp-table { table-layout: fixed; }
 .cmp-table th:first-child, .cmp-table td:first-child { width: 34%; }
 .cmp-table th, .cmp-table td { overflow-wrap: anywhere; }
@@ -262,13 +260,6 @@ details[open] > summary .chev { transform: rotate(180deg); }
 th.sortable:hover { color: var(--accent); }
 th.sorted { color: var(--accent); }
 
-/* iPhone: size the city sheet to the visible screen (dvh excludes Safari's toolbars) and scroll inside it */
-dialog#detail { overflow: hidden; }
-@media (max-width: 760px) {
-  dialog#detail { position: fixed; inset: auto 0 0 0; margin: 0; max-height: 88vh; max-height: 88dvh; }
-  dialog#detail .sheet-body { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
-}
-
 /* Compare on phones: each measure gets its own line, with the cities' values in even columns below it */
 @media (max-width: 760px) {
   .cmp-table, .cmp-table thead, .cmp-table tbody { display: block; width: 100%; }
@@ -281,3 +272,58 @@ dialog#detail { overflow: hidden; }
   .cmp-table td { font-size: 15px; font-variant-numeric: tabular-nums; }
   .cmp-table .btn.small { margin: 6px auto 0; }
 }
+
+/* City sheet. The dialog itself scrolls and the title bar sticks to its top.
+   (A flex column with a scrolling child collapsed to a sliver in iPhone Safari.) */
+dialog#detail { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; max-height: 92vh; max-height: 92dvh; }
+dialog#detail .sheet-body { overflow: visible; }
+@media (max-width: 760px) {
+  dialog#detail { position: fixed; inset: auto 0 0 0; margin: 0; width: 100%; max-width: 100%;
+                  height: 90vh; height: 90dvh; max-height: none; border-radius: 18px 18px 0 0; }
+  dialog#detail .sheet-body { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+}
+
+/* ---------- phone layout ---------- */
+.mbar { display: none; }
+dialog#filters { border: 0; padding: 0; background: var(--surface-1); color: var(--text-primary); }
+dialog#filters::backdrop { background: rgba(0,0,0,.45); }
+.sheet-foot { position: sticky; bottom: 0; background: var(--surface-1); border-top: 1px solid var(--border);
+              padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+.btn.wide { width: 100%; justify-content: center; min-height: 48px; font-weight: 600; font-size: 16px; }
+@media (max-width: 760px) {
+  body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .hero { padding-top: 14px; }
+  .hero p { font-size: 15px; }
+  .hero .steps { display: none; }
+  .hero svg { max-height: 110px; }
+  .mbar { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+          padding: 8px max(12px, env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom));
+          background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+          border-top: 1px solid var(--border); }
+  .mbar button { width: 100%; min-height: 50px; display: flex; align-items: center; gap: 12px; padding: 6px 16px;
+                 border-radius: 14px; border: 0; background: var(--text-primary); color: var(--bg); font: inherit; text-align: left; cursor: pointer; }
+  .mbar svg { width: 22px; height: 22px; flex: none; }
+  .mbar b { display: block; font-size: 16px; }
+  .mbar small { display: block; font-size: 13px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 70vw; }
+  dialog#filters[open] { position: fixed; inset: auto 0 0 0; margin: 0; width: 100%; max-width: 100%;
+                         height: 90vh; height: 90dvh; max-height: none; border-radius: 18px 18px 0 0;
+                         overflow-y: auto; overscroll-behavior: contain; }
+  #filters .controls { grid-template-columns: 1fr; }
+  #filters .check { padding-bottom: 8px; }
+}
+@media (max-width: 760px) {
+  .stats { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; }
+  .stat { padding: 8px 10px; }
+  .stat b { font-size: 18px; }
+}
+
+/* ---------- job offer check ---------- */
+.offer { background: var(--surface-2); border-radius: 12px; padding: 14px; margin-bottom: 18px; }
+.offer h3 { margin: 0 0 4px; font-size: 16px; }
+.offer-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
+@media (min-width: 640px) { .offer-grid { grid-template-columns: 1fr 1.3fr 1.3fr; } }
+.offer-result { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.offer-result div { background: var(--surface-1); border-radius: 12px; padding: 10px 12px; }
+.offer-result span { display: block; font-size: 13px; color: var(--text-secondary); }
+.offer-result b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+.offer-result small { font-size: 13px; color: var(--text-secondary); }
