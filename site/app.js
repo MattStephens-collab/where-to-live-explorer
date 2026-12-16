@@ -669,8 +669,12 @@ async function openDetail(code) {
       <button class="btn ${state.cmp.includes(code) ? "on" : "primary"}" data-cmp="${code}">${state.cmp.includes(code) ? "★ In compare (tap to remove)" : "☆ Add to compare"}</button>
       <button class="btn" data-share="${code}">Share</button>
       <button class="btn" data-save-img="${code}">Save as picture</button>
-    </div>`;
+    </div>
+    <div id="detail-partners" class="partners" hidden></div>`;
   drawUnemployment(r);
+  // Optional labeled paid links (support.js); off unless switched on in support.json.
+  const [metro, stateAbbr] = shortName(r.name).split(", "); const cityName = metro.split("-")[0];
+  window.WTLSupport?.cityLinks($("#detail-partners"), { city: cityName, state: stateAbbr || "", job: state.pay === "mine" ? "" : (OCC.jobs.find((j) => j.code === state.job)?.name || "") });
   if (!dlg.open) { dlg.showModal(); document.documentElement.classList.add("locked"); }
   dlg.scrollTop = 0;
 
