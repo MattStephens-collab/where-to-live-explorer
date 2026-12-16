@@ -33,7 +33,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/data site/best-cities site/city site/sitemap.xml site/robots.txt
+          git add site/data site/best-cities site/city site/remote site/sitemap.xml site/robots.txt
           git diff --cached --quiet || git commit -m "Refresh site data ($(date -u +%Y-%m-%d))"
           git push
       - name: Save the database as a downloadable file

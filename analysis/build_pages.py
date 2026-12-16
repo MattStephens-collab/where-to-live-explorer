@@ -7,6 +7,7 @@ poorly. These pages put the real numbers straight into the HTML:
                                after 2026 taxes and 1-bedroom rent (single filer)
   site/city/<metro>/           a profile of one metro: pay, taxes, rent, prices,
                                unemployment, best-paid and most common jobs
+  site/remote/<salary>/        "Best cities for remote workers earning $X" (analysis/remote_pages.py)
   site/best-cities/, site/city/  index pages linking to all of the above
   site/sitemap.xml, site/robots.txt
 
@@ -25,6 +26,8 @@ import pandas as pd
 
 from pipeline.db import connect
 from pipeline.config import ROOT
+
+from analysis import remote_pages
 
 SITE = ROOT / "site"
 SITE_URL = os.environ.get("SITE_URL", "https://mattstephens-collab.github.io/where-to-live-explorer").rstrip("/")
@@ -74,7 +77,7 @@ def page(title, description, canonical, body, depth, index=True):
 </head>
 <body>
 <div class="wrap page">
-<nav class="crumbs"><a href="{up}">Where-to-Live Explorer</a> · <a href="{up}best-cities/">Best cities by job</a> · <a href="{up}city/">City profiles</a></nav>
+<nav class="crumbs"><a href="{up}">Where-to-Live Explorer</a> · <a href="{up}best-cities/">Best cities by job</a> · <a href="{up}city/">City profiles</a> · <a href="{up}remote/">Remote workers</a></nav>
 {body}
 <footer><p>Data: BLS Occupational Employment &amp; Wage Statistics (May {WAGE_YEAR}), BLS unemployment, HUD FY{FMR_YEAR} Fair Market Rents,
 Census ACS 5-year, BEA Regional Price Parities ({RPP_YEAR}), {TAX_YEAR} taxes via PolicyEngine US. Updated {TODAY}.
@@ -226,6 +229,10 @@ def main():
         f"Cost of living and pay in {len(city_links)} U.S. metro areas",
         "Rent, prices, taxes, pay and jobs for every U.S. metro area, from government data.",
         "city/", f"<h1>City profiles</h1><p class=\"lede\">Rent, prices, taxes, pay and jobs for every metro area, grouped by state.</p>{cl}", 1))
+
+    # Remote-worker pages (same salary everywhere)
+    shutil.rmtree(SITE / "remote", ignore_errors=True)
+    urls += remote_pages.build(page, write, SITE, SITE_URL, TAX_YEAR, FMR_YEAR, slug, short, money, e)
 
     sitemap = "".join(f"<url><loc>{u}</loc><lastmod>{TODAY}</lastmod></url>" for u in urls)
     write(SITE / "sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{sitemap}</urlset>\n')
