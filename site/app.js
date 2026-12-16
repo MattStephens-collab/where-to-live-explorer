@@ -468,6 +468,9 @@ function renderMap() {
 }
 
 // ---------- compare view ----------
+// The key rows show first; the rest open with "Show all".
+let cmpAll = false;
+const CMP_KEY_ROWS = 7;
 function renderCompare() {
   const badge = $("#cmp-count");
   badge.textContent = state.cmp.length;
@@ -478,50 +481,59 @@ function renderCompare() {
   const options = ROWS.slice().sort((a, b) => a.name.localeCompare(b.name))
     .filter((r) => !state.cmp.includes(r.cbsa_code))
     .map((r) => `<option value="${r.cbsa_code}">${esc(r.name)}</option>`).join("");
-  const adder = state.cmp.length < MAX_COMPARE ? `<div class="field cmp-add"><label for="cmp-add">Add a city (${state.cmp.length} of ${MAX_COMPARE})</label>
-      <select id="cmp-add"><option value="">Choose a metro area…</option>${options}</select></div>` : "";
+  // Picker bar at the top: one chip per chosen city (tap ✕ to remove) and a drop-down to add one.
+  const chips = picked.map((r) => `<span class="cmp-chip"><button class="link" data-open="${r.cbsa_code}">${esc(shortName(r.name))}</button>
+      <button class="x" data-uncmp="${r.cbsa_code}" aria-label="Remove ${esc(r.name)}">✕</button></span>`).join("");
+  const adder = state.cmp.length < MAX_COMPARE ? `<label class="cmp-add"><span class="sr">Add a city</span>
+      <select id="cmp-add"><option value="">+ Add a city (${state.cmp.length} of ${MAX_COMPARE})</option>${options}</select></label>` : "";
+  const top3 = VISIBLE.slice(0, MAX_COMPARE).filter((r) => !state.cmp.includes(r.cbsa_code));
+  const quick = picked.length < MAX_COMPARE && top3.length
+    ? `<button class="btn" id="cmp-top">Add the top ${Math.min(top3.length, MAX_COMPARE - picked.length)} from your list</button>` : "";
+  const picker = `<div class="cmp-picks">${chips}${adder}</div>`;
   if (!picked.length) {
-    box.innerHTML = `<div class="empty">
+    box.innerHTML = `${picker}<div class="empty">
       <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="30" width="12" height="28" rx="3" fill="var(--s2)"/><rect x="26" y="14" width="12" height="44" rx="3" fill="var(--s4)"/><rect x="46" y="24" width="12" height="34" rx="3" fill="var(--s3)"/></svg>
-      <p>Pick up to 3 cities to see them side by side.<br>Tap ☆ on any city in the list, or choose one here.</p></div>${adder}`;
+      <p>See up to 3 cities side by side. Pick them above, tap ☆ on any city in the list, or start with your top 3.</p>${quick}</div>`;
     return;
   }
+  // The first CMP_KEY_ROWS rows answer "where would I be better off"; the rest are detail.
   const rowsDef = [
+    ["Left after taxes & rent, per month", (r) => (r.left != null ? r.left / 12 : null), true, money],
     ["Pay before taxes", (r) => r.salary, true, payCell],
+    ["Take-home pay", (r) => r.take_home, true, money],
+    [`Rent per month (${rentLabel().toLowerCase()})`, (r) => r.rent, false, money],
+    ["Prices vs. U.S. average", (r) => r.rpp_all, false, rppText],
+    ["Jobs in this field", (r) => r.employment, true, num],
+    ["Unemployment rate (12-mo avg)", (r) => r.unemployment_12mo_avg, false, (v) => pct(v)],
+    ["Left after taxes & rent, per year", (r) => r.left, true, money],
     ["Federal income tax", (r) => r.tax?.federal, false, money],
     ["State income tax", (r) => r.tax?.state, false, money],
     ["City / county income tax", (r) => r.tax?.local, false, money],
     ["Social Security & Medicare", (r) => r.tax?.payroll, false, money],
-    ["Take-home pay", (r) => r.take_home, true, money],
     ["Take-home at U.S.-average prices", (r) => r.take_home_real, true, money],
-    ["Prices vs. U.S. average", (r) => r.rpp_all, false, rppText],
-    [`Rent (${rentLabel().toLowerCase()}) per month`, (r) => r.rent, false, money],
-    ["Left after taxes & rent, per year", (r) => r.left, true, money],
-    ["Left after taxes & rent, per month", (r) => (r.left != null ? r.left / 12 : null), true, money],
     ["Rent as % of take-home", (r) => r.rent_pct, false, (v) => pct(v, 0)],
-    ["Jobs in this field", (r) => r.employment, true, num],
-    ["Unemployment rate (12-mo avg)", (r) => r.unemployment_12mo_avg, false, (v) => pct(v)],
     ["Unemployment change, 1 yr", (r) => r.unemployment_change_1yr, false, pts],
     ["Median home value", (r) => r.median_home_value, false, money],
     ["Home price ÷ household income", (r) => r.home_price_to_income, false, ratio],
     ["People", (r) => r.population, null, (v) => (v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : Math.round(v / 1e3) + "K")],
   ];
-  const head = picked.map((r) => `<th scope="col"><span class="cmp-name">${esc(shortName(r.name))}</span>
-      <button class="btn small" data-uncmp="${r.cbsa_code}" aria-label="Remove ${esc(r.name)}">✕ Remove</button></th>`).join("");
-  const body = rowsDef.map(([label, get, high, fmt]) => {
+  const shownRows = cmpAll ? rowsDef : rowsDef.slice(0, CMP_KEY_ROWS);
+  const head = picked.map((r) => `<th scope="col"><span class="cmp-name">${esc(shortName(r.name))}</span></th>`).join("");
+  const body = shownRows.map(([label, get, high, fmt], n) => {
     const vals = picked.map(get);
     const valid = vals.filter((v) => v != null);
     const best = high == null || valid.length < 2 ? null : high ? Math.max(...valid) : Math.min(...valid);
-    return `<tr><td>${label}</td>${picked.map((r, i) => {
+    return `<tr${n === 0 ? ' class="lead"' : ""}><td>${label}</td>${picked.map((r, i) => {
       const v = vals[i];
       const shown = fmt === payCell ? payCell(r) : fmt(v);
       return `<td class="${v != null && v === best ? "best" : ""}">${shown}${v != null && v === best ? ' <span class="sr">(best)</span>' : ""}</td>`;
     }).join("")}</tr>`;
   }).join("");
-  box.innerHTML = `<p class="hint" style="margin-top:0">${esc(jobLabel())} · ${esc(hhLabel())} · green = best of the cities shown.</p>
+  const more = `<button class="btn more" id="cmp-more" type="button">${cmpAll ? "Show fewer rows" : `Show all ${rowsDef.length} rows (taxes, housing, job market)`}</button>`;
+  box.innerHTML = `${picker}${picked.length < 2 && quick ? `<p class="hint">Add another city to compare. ${quick}</p>` : ""}
+    <p class="hint" style="margin-top:0">${esc(jobLabel())} · ${esc(hhLabel())} · <span class="best-key">green</span> = best of the cities shown. Tap a city name for its full page.</p>
     <div class="table-wrap always"><table class="cmp-table" style="--n:${picked.length}"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div>
-    <div class="cmp-links">${picked.map((r) => `<button class="btn" data-open="${r.cbsa_code}">${esc(shortName(r.name))} details</button>`).join("")}</div>
-    ${adder}`;
+    ${more}`;
 }
 // ---------- job offer check ----------
 // Same household, rent and city-tax settings as the rest of the page.
@@ -867,6 +879,11 @@ function wire() {
     const t = e.target;
     const cmp = t.closest("[data-cmp]"); if (cmp) { e.stopPropagation(); toggleCompare(cmp.dataset.cmp); return; }
     const un = t.closest("[data-uncmp]"); if (un) { toggleCompare(un.dataset.uncmp); return; }
+    if (t.closest("#cmp-more")) { cmpAll = !cmpAll; renderCompare(); return; }
+    if (t.closest("#cmp-top")) {
+      VISIBLE.slice(0, MAX_COMPARE).forEach((r) => { if (!state.cmp.includes(r.cbsa_code) && state.cmp.length < MAX_COMPARE) toggleCompare(r.cbsa_code); });
+      return;
+    }
     const open = t.closest("[data-open]"); if (open) { openDetail(open.dataset.open); return; }
     const job = t.closest("[data-job]");
     if (job) {
