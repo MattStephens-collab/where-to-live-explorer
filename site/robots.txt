@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://mattstephens-collab.github.io/where-to-live-explorer/sitemap.xml
