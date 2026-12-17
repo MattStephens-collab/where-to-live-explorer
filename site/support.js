@@ -1,7 +1,7 @@
 // Where-to-Live Explorer: optional support links (tip jar, email list, labeled paid links).
 //
 // Everything here is OFF until support.json is filled in (see docs/REVENUE.md):
-//   tips_url / newsletter_url   -> a line in the footer and on the About page
+//   tips_url / newsletter_url / product_url -> a line in the footer and on the About page
 //   city_links (enabled: true)  -> a "Moving to <city>?" box at the bottom of a city's sheet
 // Paid links always show the disclosure line, use rel="sponsored", and are added after the
 // numbers, so they can never change what a city shows or where it ranks.
@@ -27,6 +27,7 @@
     if (!el || !c) return;
     const items = [];
     if (isURL(c.newsletter_url)) items.push(`<a href="${esc(c.newsletter_url)}" target="_blank" rel="noopener" data-support="newsletter">${esc(c.newsletter_label || "Get updates by email")}</a>`);
+    if (isURL(c.product_url)) items.push(`<a href="${esc(c.product_url)}" target="_blank" rel="noopener" data-support="product">${esc(c.product_label || "Spreadsheet version")}</a>`);
     if (isURL(c.tips_url)) items.push(`<a href="${esc(c.tips_url)}" target="_blank" rel="noopener" data-support="tips">${esc(c.tips_label || "Support this site")}</a>`);
     el.innerHTML = items.join(" · ");
     el.hidden = items.length === 0;
