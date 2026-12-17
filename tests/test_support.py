@@ -24,6 +24,12 @@ def test_config_shape():
             assert link["url"].startswith("https://"), f"{link['id']} is on but has no https link"
 
 
+def test_paid_links_ship_switched_off():
+    # The shop link (product_url) is the site's own product, not a paid partner link.
+    assert not CONFIG["tips_url"] and not CONFIG["newsletter_url"]
+    assert not any(link["enabled"] for link in CONFIG["city_links"])
+
+
 def test_support_js_marks_paid_links():
     js = (SITE / "support.js").read_text()
     assert 'rel="sponsored noopener nofollow"' in js
@@ -63,9 +69,11 @@ def open_first_city(browser, url, config=None):
 @browser_only
 def test_switched_off_by_default(site):
     from playwright.sync_api import sync_playwright
+    config = json.loads(json.dumps(CONFIG))
+    config.update(tips_url="", newsletter_url="", product_url="")
     with sync_playwright() as p:
         b = p.chromium.launch(**({"executable_path": os.environ["CHROME_PATH"]} if os.environ.get("CHROME_PATH") else {}))
-        page, errors = open_first_city(b, site)
+        page, errors = open_first_city(b, site, config)
         assert page.locator("#detail-partners").is_hidden()
         assert page.locator("footer [data-support-links]").is_hidden()
         assert not errors, errors
@@ -89,6 +97,6 @@ def test_switched_on_shows_labeled_links(site):
         assert config["disclosure"] in box.inner_text()
         assert box.locator("a").count() == 1  # links still switched off stay hidden
         page.click("#detail-close")
-        assert page.locator("footer [data-support-links] a").inner_text() == config["tips_label"]
+        assert page.locator('footer [data-support-links] a[data-support="tips"]').inner_text() == config["tips_label"]
         assert not errors, errors
         b.close()
