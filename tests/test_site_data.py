@@ -21,8 +21,17 @@ def test_metros():
     assert len(set(codes)) == len(codes)
     for x in metros:
         assert x["population"] > 0
-        assert len(x["unemployment_history"]) == len(metros[0]["unemployment_history"])
+        assert "unemployment_history" not in x  # lives in details/<cbsa>.json, loaded on demand
     assert set(m["sources"]) >= {"census_acs_5yr", "bls_wages", "hud_fmr", "tax_year", "bea_rpp"}
+
+
+def test_every_metro_has_a_details_file_with_history():
+    metros = load("metros.json")["metros"]
+    lengths = set()
+    for x in metros:
+        d = load(f"details/{x['cbsa_code']}.json")
+        lengths.add(len(d["unemployment_history"]))
+    assert len(lengths) == 1  # every metro's months line up
 
 
 def test_rents_and_prices_are_plausible():

@@ -1,6 +1,7 @@
 """Export the database to small JSON files for the public website (site/).
 
-  site/data/metros.json         one record per metro: housing, rents, unemployment history
+  site/data/metros.json         one record per metro: housing, rents, prices, unemployment
+  site/data/details/<cbsa>.json  per metro, loaded when a city is opened: top jobs, unemployment history
   site/data/occupations.json    the job list, grouped by field, for the drop-down menus
   site/data/jobs/<code>.json    pay and job counts per metro for one job
   site/data/details/<cbsa>.json top-paying and most common jobs in one metro
@@ -68,7 +69,6 @@ def export_metros(conn, sources):
     records = []
     for r in metros.to_dict("records"):
         rec = {k: clean(v) for k, v in r.items()}
-        rec["unemployment_history"] = history.get(r["cbsa_code"], [])
         # "Seattle city, Washington" -> "Seattle", for labels on the site
         rec["main_city_name"] = place_label(r["main_city_name"]) if isinstance(r.get("main_city_name"), str) else None
         records.append(rec)
@@ -78,7 +78,7 @@ def export_metros(conn, sources):
         "unemployment_history_start": f"{int(first.year)}-{int(first.month):02d}",
         "metros": records,
     })
-    return len(records)
+    return len(records), history
 
 
 def export_jobs(conn, wage_year):
@@ -109,17 +109,22 @@ def export_jobs(conn, wage_year):
     return jobs, len(catalog)
 
 
-def export_details(jobs):
-    """Per metro: the 10 best-paid jobs (with 100+ workers) and the 10 most common jobs."""
+def export_details(jobs, history):
+    """Per metro: the 10 best-paid jobs (with 100+ workers), the 10 most common jobs, and the
+    monthly unemployment history. These load only when someone opens that city, which keeps
+    metros.json (loaded by every visitor) about a third smaller."""
     shutil.rmtree(OUT / "details", ignore_errors=True)
     detailed = jobs[jobs["occupation_code"] != "000000"]
-    for cbsa, g in detailed.groupby("cbsa_code"):
+    groups = dict(tuple(detailed.groupby("cbsa_code")))
+    for cbsa in sorted(set(groups) | set(history)):
+        g = groups.get(cbsa, detailed.iloc[0:0])
         paid = g[(g["employment"] >= 100) & g["median_annual_wage"].notna()]
         top_paid = paid.nlargest(10, "median_annual_wage")
         common = g.dropna(subset=["employment"]).nlargest(10, "employment")
         pick = lambda df: [[r.occupation_code, r.occupation_name, clean(r.median_annual_wage),
                             clean(r.employment)] for r in df.itertuples()]
-        write_json(OUT / "details" / f"{cbsa}.json", {"top_paid": pick(top_paid), "most_common": pick(common)})
+        write_json(OUT / "details" / f"{cbsa}.json", {"top_paid": pick(top_paid), "most_common": pick(common),
+                                                      "unemployment_history": history.get(cbsa, [])})
 
 
 def export_taxes():
@@ -159,10 +164,10 @@ def main():
         "bea_rpp": rpp_year,
         "bls_unemployment_through": f"{y}-{m:02d}",
     }
-    n_metros = export_metros(conn, sources)
+    n_metros, history = export_metros(conn, sources)
     jobs, n_jobs = export_jobs(conn, wage_year)
     conn.close()
-    export_details(jobs)
+    export_details(jobs, history)
     export_taxes()
     size = sum(f.stat().st_size for f in OUT.rglob("*.json")) // 1024
     print(f"Wrote {n_metros} metros, {n_jobs} jobs, metro details and tax tables to site/data ({size:,} KB)")

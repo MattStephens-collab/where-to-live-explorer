@@ -20,6 +20,10 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="styles.css">
+<!-- Start downloading the data every visit needs while the page is still being read -->
+<link rel="preload" href="data/metros.json" as="fetch" crossorigin>
+<link rel="preload" href="data/occupations.json" as="fetch" crossorigin>
+<link rel="preload" href="data/taxes.json" as="fetch" crossorigin>
 <!-- Usage counts via GoatCounter (no cookies). Dashboard: https://wheretolive.goatcounter.com. Empty content turns it off. -->
 <meta name="wtl-analytics" content="goatcounter:wheretolive">
 <script type="application/ld+json">
