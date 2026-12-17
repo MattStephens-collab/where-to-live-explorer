@@ -411,7 +411,16 @@ function jobLabel() {
 
 // ---------- map view ----------
 const SVGNS = "http://www.w3.org/2000/svg";
+// The map outline (map.json) is only needed for the Map view, so it loads the first time
+// someone opens the map instead of with the rest of the data.
+let mapLoading = null;
 function renderMap() {
+  if (!MAP) {
+    $("#map").innerHTML = `<p class="hint">Loading map…</p>`;
+    mapLoading ||= getJSON("map.json").then((m) => { MAP = m; if (state.view === "map") renderMap(); })
+      .catch(() => { mapLoading = null; $("#map").innerHTML = `<p class="empty">Couldn't load the map. Try again.</p>`; });
+    return;
+  }
   const M = primaryMeasure(), key = isMulti() ? "avg_place" : state.ranks[0];
   $("#map-title").textContent = `Map: ${M.label.toLowerCase()}`;
   const rows = VISIBLE.filter((r) => MAP.points[r.cbsa_code]);
@@ -671,7 +680,6 @@ async function openDetail(code) {
       <button class="btn" data-save-img="${code}">Save as picture</button>
     </div>
     <div id="detail-partners" class="partners" hidden></div>`;
-  drawUnemployment(r);
   // Optional labeled paid links (support.js); off unless switched on in support.json.
   const [metro, stateAbbr] = shortName(r.name).split(", "); const cityName = metro.split("-")[0];
   window.WTLSupport?.cityLinks($("#detail-partners"), { city: cityName, state: stateAbbr || "", job: state.pay === "mine" ? "" : (OCC.jobs.find((j) => j.code === state.job)?.name || "") });
@@ -682,7 +690,8 @@ async function openDetail(code) {
   const d = await detailCache.get(code);
   const box = $("#detail-jobs");
   if (!box || state.city !== code) return;
-  if (!d) { box.innerHTML = ""; return; }
+  drawUnemployment(d?.unemployment_history);
+  if (!d || !d.top_paid.length) { box.innerHTML = ""; return; }
   const list = (items) => `<ul class="joblist">${items.map(([c, n, med, emp]) =>
     `<li><button class="linkish" data-job="${c}">${esc(n)}</button><span>${money(med)} · ${num(emp)} jobs</span></li>`).join("")}</ul>`;
   box.innerHTML = `<h4>Best-paid jobs here <small class="muted">(100+ workers)</small></h4>${list(d.top_paid)}
@@ -701,9 +710,9 @@ function payRangeHTML(r) {
     <div class="range-labels"><span>25th pct ${money(lo)}</span><span><b>Median ${r.topCoded ? "≥" : ""}${money(mid)}</b></span><span>75th pct ${money(hi)}</span></div>
     <p class="hint">The middle half of workers in this job here earn ${money(lo)} to ${money(hi)}${mine ? `. The dark marker is your pay${state.hh === "couple2" ? " (per person)" : ""}` : ""}.</p>`;
 }
-function drawUnemployment(r) {
+function drawUnemployment(h) {
   const box = $("#unemp-chart");
-  const h = r.unemployment_history || [];
+  h = h || [];
   if (!h.some((v) => v != null)) { box.innerHTML = ""; return; }
   const [y0, m0] = META.unemployment_history_start.split("-").map(Number);
   const label = (i) => { const d = new Date(y0, m0 - 1 + i, 1); return d.toLocaleString("en-US", { month: "short", year: "numeric" }); };
@@ -954,7 +963,9 @@ function wire() {
 async function main() {
   readHash();
   try {
-    [META, OCC, TAX, MAP] = await Promise.all([getJSON("metros.json"), getJSON("occupations.json"), getJSON("taxes.json"), getJSON("map.json")]);
+    // Start the job file at the same time as the shared data, instead of after it.
+    loadJob(state.job).catch(() => {});
+    [META, OCC, TAX] = await Promise.all([getJSON("metros.json"), getJSON("occupations.json"), getJSON("taxes.json")]);
   } catch (err) {
     $("#rows").innerHTML = `<tr><td colspan="13" class="empty">Couldn't load the data (${esc(err.message)}). Refresh to try again.</td></tr>`;
     $("#cards").innerHTML = `<p class="empty">Couldn't load the data. Refresh to try again.</p>`;
