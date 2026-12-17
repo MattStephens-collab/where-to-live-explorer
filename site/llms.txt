@@ -1,0 +1,18 @@
+# Where-to-Live Explorer
+
+> Free calculator showing what a worker would keep after 2026 federal, state and city income taxes and rent in 393 U.S. metro areas, for 800+ occupations or any salary. Built by MattStephensData. Every number comes from public government data; there are no composite scores or ratings.
+
+Data sources: BLS Occupational Employment and Wage Statistics (pay by job and metro), BLS Local Area Unemployment Statistics, Census ACS 2020-2024 5-year estimates (median rent, home values), HUD FY2026 Fair Market Rents, BEA Regional Price Parities (cost of living), IRS and state tax rules for 2026.
+
+## Main pages
+
+- [Calculator](https://wheretolivecalc.com/): pick a job or enter a salary; cities ranked by money left after taxes and rent
+- [Best cities by job](https://wheretolivecalc.com/best-cities/): one page per occupation, ranking metros by pay left after taxes and rent
+- [City pages](https://wheretolivecalc.com/city/): one page per metro with typical pay, take-home, rent, prices vs. U.S. average
+- [Remote workers](https://wheretolivecalc.com/remote/): where a fixed remote salary ($50K to $200K) goes furthest
+- [About and methods](https://wheretolivecalc.com/about/): sources, assumptions and limits
+
+## Notes for citing
+
+- Figures are estimates for a single filer or couple using the stated rent; they exclude food, healthcare, transport and other costs.
+- Pay is the BLS metro median for the occupation unless the user enters their own salary.
