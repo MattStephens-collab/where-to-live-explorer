@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found | Where-to-Live Explorer</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/pages.css">
+<script>
+  // The site used to live at mattstephens-collab.github.io/where-to-live-explorer/.
+  // Send old links (and their settings after #) to the same place on the new domain.
+  (function () {
+    var p = location.pathname;
+    if (p.indexOf("/where-to-live-explorer") === 0) {
+      location.replace(p.replace(/^\/where-to-live-explorer\/?/, "/") + location.search + location.hash);
+    }
+  })();
+</script>
+</head>
+<body>
+<div class="wrap page">
+<h1>Page not found</h1>
+<p class="lede">That page doesn't exist, or it moved. Try one of these:</p>
+<ul class="linklist">
+<li><a href="/">Compare cities for your job or salary</a></li>
+<li><a href="/best-cities/">Best cities by job</a></li>
+<li><a href="/city/">City profiles</a></li>
+<li><a href="/remote/">Best cities for remote workers</a></li>
+</ul>
+</div>
+</body>
+</html>

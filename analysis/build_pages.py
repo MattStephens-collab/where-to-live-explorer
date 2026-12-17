@@ -17,6 +17,7 @@ PolicyEngine taxes). Run after the pipeline:
 Set SITE_URL to change the address used in links (e.g. after adding a custom domain).
 """
 import html
+import json
 import os
 import re
 import shutil
@@ -58,7 +59,24 @@ def short(name):
     return name.replace(" Metro Area", "")
 
 
-def page(title, description, canonical, body, depth, index=True):
+SECTIONS = {"best-cities": "Best cities by job", "city": "City profiles", "remote": "Remote workers", "about": "About"}
+
+
+def breadcrumbs(canonical, name):
+    """schema.org BreadcrumbList, so search results can show Home > Section > Page."""
+    items = [("Where-to-Live Explorer", f"{SITE_URL}/")]
+    parts = [p for p in canonical.split("/") if p]
+    if parts:
+        items.append((SECTIONS.get(parts[0], parts[0]), f"{SITE_URL}/{parts[0]}/"))
+    if len(parts) > 1:
+        items.append((name, f"{SITE_URL}/{canonical}"))
+    data = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": i, "name": n, "item": u} for i, (n, u) in enumerate(items, 1)]}
+    # "</" can't appear inside a script tag
+    return json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
+
+
+def page(title, description, canonical, body, depth, index=True, name=None):
     up = "../" * depth
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -72,7 +90,10 @@ def page(title, description, canonical, body, depth, index=True):
 <meta property="og:description" content="{e(description)}">
 <meta property="og:image" content="{SITE_URL}/og-image.png">
 <meta property="og:type" content="article">
+<meta property="og:url" content="{SITE_URL}/{canonical}">
+<meta property="og:site_name" content="Where-to-Live Explorer">
 <meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{breadcrumbs(canonical, name or title)}</script>
 <link rel="icon" href="{up}favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{up}apple-touch-icon.png">
 <link rel="stylesheet" href="{up}styles.css">
@@ -93,14 +114,14 @@ Census ACS 5-year, BEA Regional Price Parities ({RPP_YEAR}), {TAX_YEAR} taxes vi
 """
 
 
-def job_page(code, name, rows):
+def job_page(code, name, rows, related=()):
     rows = rows.sort_values("left_after_tax_and_fmr_1br", ascending=False)
     top = rows.head(TOP_N)
     best, n = top.iloc[0], len(rows)
     highest = rows.sort_values("median_annual_wage", ascending=False).iloc[0]
     title = f"Best cities for {name} in {TAX_YEAR}: pay after taxes and rent"
-    desc = (f"{short(best['name'])} leaves a typical {name.lower()} {money(best['left_after_tax_and_fmr_1br'])} a year "
-            f"after {TAX_YEAR} taxes and rent, the most of {n} U.S. metro areas. See all rankings from government data.")
+    desc = (f"For {name.lower()}, {short(best['name'])} leaves the most after {TAX_YEAR} taxes and rent: "
+            f"{money(best['left_after_tax_and_fmr_1br'])} a year, best of {n} U.S. metros.")
     trs = "".join(
         f"<tr><td>{i}</td><td><a href=\"../../city/{slug(short(r['name']))}/\">{e(short(r['name']))}</a></td>"
         f"<td>{'≥' if r['median_top_coded'] else ''}{money(r['median_annual_wage'])}</td><td>{money(r['take_home_pay'])}</td>"
@@ -119,11 +140,19 @@ The highest pay before taxes is in {e(short(highest['name']))} ({money(highest['
 <tbody>{trs}</tbody></table></div>
 <p class="hint">Single filer, standard deduction, living in the main city. Rent is HUD's FY{FMR_YEAR} 1-bedroom Fair Market Rent.
 Median pay is the middle of the range: half of workers earn more, half less. "≥" marks pay that BLS caps at its top reporting level.</p>
+{related_links("Related jobs", [(n2, f"../../best-cities/{slug(n2)}/") for n2 in related])}
 """
-    return page(title, desc, f"best-cities/{slug(name)}/", body, 2, index=n >= INDEX_METROS)
+    return page(title, desc, f"best-cities/{slug(name)}/", body, 2, index=n >= INDEX_METROS, name=name)
 
 
-def city_page(m, jobs_here, local):
+def related_links(heading, links):
+    if not links:
+        return ""
+    return f"<h2>{e(heading)}</h2><ul class=\"linklist\">" + "".join(
+        f'<li><a href="{u}">{e(n)}</a></li>' for n, u in links) + "</ul>"
+
+
+def city_page(m, jobs_here, local, nearby=()):
     name = short(m["name"])
     allj = jobs_here[jobs_here["occupation_code"] == "000000"]
     a = allj.iloc[0] if len(allj) else None
@@ -170,8 +199,13 @@ Prices overall are {price_txt}.</p>
 <div class="table-wrap always"><table class="ptable"><thead><tr><th>Job</th><th>Median pay</th><th>Left after taxes &amp; rent</th><th class="opt">Workers</th></tr></thead>
 <tbody>{job_rows(common)}</tbody></table></div>
 <p class="hint">Jobs with at least {MIN_WORKERS} workers here. Single filer, standard deduction, 1-bedroom Fair Market Rent.</p>
+{related_links(f"Other metro areas in {state_name(m)}", [(n2, f"../../city/{slug(n2)}/") for n2 in nearby])}
 """
-    return page(title, desc, f"city/{slug(name)}/", body, 2)
+    return page(title, desc, f"city/{slug(name)}/", body, 2, name=name)
+
+
+def state_name(m):
+    return short(m["name"]).split(", ")[-1].split("-")[0]
 
 
 def write(path, text):
@@ -200,10 +234,15 @@ def main():
     ranked = mj[(mj["occupation_code"] != "000000") & (mj["employment"] >= MIN_WORKERS)
                 & mj["left_after_tax_and_fmr_1br"].notna()]
     job_links = []
-    for (code, name), rows in ranked.groupby(["occupation_code", "occupation_name"]):
+    groups = ranked.groupby(["occupation_code", "occupation_name"])
+    published = {code: (name, int(rows["employment"].sum())) for (code, name), rows in groups if len(rows) >= MIN_METROS}
+    for (code, name), rows in groups:
         if len(rows) < MIN_METROS:
             continue
-        write(SITE / "best-cities" / slug(name) / "index.html", job_page(code, name, rows))
+        # Related jobs: the biggest other jobs in the same BLS major group (first 2 digits of the code)
+        related = [n2 for c2, (n2, w2) in sorted(published.items(), key=lambda kv: -kv[1][1])
+                   if c2 != code and c2[:2] == code[:2]][:8]
+        write(SITE / "best-cities" / slug(name) / "index.html", job_page(code, name, rows, related))
         if len(rows) >= INDEX_METROS:
             urls.append(f"{SITE_URL}/best-cities/{slug(name)}/")
         job_links.append((name, int(rows["employment"].sum())))
@@ -211,9 +250,14 @@ def main():
     # City pages
     local = dict(pd.read_csv(ROOT / "data" / "taxes" / "localities.csv", dtype=str)[["cbsa_code", "locality"]].values)
     city_links = []
+    metros["_state"] = metros.apply(state_name, axis=1)
     for _, m in metros.iterrows():
         jobs_here = mj[mj["cbsa_code"] == m["cbsa_code"]]
-        write(SITE / "city" / slug(short(m["name"])) / "index.html", city_page(m, jobs_here, local.get(m["cbsa_code"])))
+        # Other metros in the same state, biggest first (internal links help people and search engines)
+        same = metros[(metros["_state"] == m["_state"]) & (metros["cbsa_code"] != m["cbsa_code"])]
+        nearby = [short(n) for n in same.sort_values("population", ascending=False)["name"].head(12)]
+        write(SITE / "city" / slug(short(m["name"])) / "index.html",
+              city_page(m, jobs_here, local.get(m["cbsa_code"]), nearby))
         urls.append(f"{SITE_URL}/city/{slug(short(m['name']))}/")
         city_links.append(short(m["name"]))
 
