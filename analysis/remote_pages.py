@@ -119,7 +119,9 @@ Regional Price Parity: 110 means prices, including rent, run 10% above the U.S. 
 {MIN_POP:,} people. Some states tax remote work for an out-of-state employer differently; check your situation.</p>
 <p>Other salaries: {others}</p>
 """
-        write(site / "remote" / k / "index.html", page(title, desc, f"remote/{k}/", body, 2))
+        ranked = (f"Best cities for remote workers earning {money(salary)}",
+                  [(short(r["m"]["name"]), f"{site_url}/city/{slug(short(r['m']['name']))}/") for _, r in ranked[:TOP_N]])
+        write(site / "remote" / k / "index.html", page(title, desc, f"remote/{k}/", body, 2, ranked=ranked))
         urls.append(f"{site_url}/remote/{k}/")
         links.append((salary, best))
 

@@ -105,7 +105,8 @@ def build(page, write, site, site_url, years, slug, short, money, e, metros, mj)
 <p><a class="btn primary" href="../../">Rank cities for your own job and salary →</a></p>
 <h2>Other rankings</h2><ul class="linklist">{others}</ul>
 """
-        write(site / "rankings" / key / "index.html", page(title, desc, f"rankings/{key}/", body, 2, name=h1))
+        ranked = (h1, [(short(r["name"]), f"{site_url}/city/{slug(short(r['name']))}/") for _, r in rows.iterrows()])
+        write(site / "rankings" / key / "index.html", page(title, desc, f"rankings/{key}/", body, 2, name=h1, ranked=ranked))
         urls.append(f"{site_url}/rankings/{key}/")
         index.append((key, h1, short(first["name"]), fmt(first[col], kind) + unit))
 
