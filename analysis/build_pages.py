@@ -78,7 +78,16 @@ def breadcrumbs(canonical, name):
     return json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
 
 
-def page(title, description, canonical, body, depth, index=True, name=None):
+def item_list(name, items):
+    """schema.org ItemList for a ranked list: [(name, absolute url), ...] in rank order."""
+    data = {"@context": "https://schema.org", "@type": "ItemList", "name": name,
+            "numberOfItems": len(items),
+            "itemListElement": [{"@type": "ListItem", "position": i, "name": n, "url": u} for i, (n, u) in enumerate(items, 1)]}
+    return json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
+
+
+def page(title, description, canonical, body, depth, index=True, name=None, ranked=None):
+    """ranked: optional (list name, [(item name, absolute url), ...]) -> adds an ItemList block."""
     up = "../" * depth
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -95,7 +104,8 @@ def page(title, description, canonical, body, depth, index=True, name=None):
 <meta property="og:url" content="{SITE_URL}/{canonical}">
 <meta property="og:site_name" content="Where-to-Live Explorer">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{breadcrumbs(canonical, name or title)}</script>
+<script type="application/ld+json">{breadcrumbs(canonical, name or title)}</script>{
+    chr(10) + '<script type="application/ld+json">' + item_list(*ranked) + '</script>' if ranked else ""}
 <link rel="icon" href="{up}favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{up}apple-touch-icon.png">
 <link rel="stylesheet" href="{up}styles.css">
@@ -144,7 +154,8 @@ The highest pay before taxes is in {e(short(highest['name']))} ({money(highest['
 Median pay is the middle of the range: half of workers earn more, half less. "≥" marks pay that BLS caps at its top reporting level.</p>
 {related_links("Related jobs", [(n2, f"../../best-cities/{slug(n2)}/") for n2 in related])}
 """
-    return page(title, desc, f"best-cities/{slug(name)}/", body, 2, index=n >= INDEX_METROS, name=name)
+    ranked = (f"Best cities for {name}", [(short(r["name"]), f"{SITE_URL}/city/{slug(short(r['name']))}/") for _, r in top.iterrows()])
+    return page(title, desc, f"best-cities/{slug(name)}/", body, 2, index=n >= INDEX_METROS, name=name, ranked=ranked)
 
 
 def related_links(heading, links):

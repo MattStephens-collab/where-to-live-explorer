@@ -34,3 +34,13 @@ def test_sitemap_lists_indexable_pages_only():
 def test_indexnow_key_file_matches_its_name():
     keys = [f for f in SITE.glob("*.txt") if re.fullmatch(r"[0-9a-f]{32}", f.stem)]
     assert len(keys) == 1 and keys[0].read_text().strip() == keys[0].stem
+
+
+def test_ranked_pages_have_an_item_list_that_matches_the_table():
+    text = (SITE / "rankings" / "cheapest-rent" / "index.html").read_text()
+    blocks = [json.loads(b) for b in re.findall(r'<script type="application/ld\+json">(.*?)</script>', text, re.S)]
+    lists = [b for b in blocks if b["@type"] == "ItemList"]
+    assert len(lists) == 1
+    first_row = re.search(r'<tbody><tr><td>1</td><td><a href="\.\./\.\./city/([^/]+)/"', text).group(1)
+    assert lists[0]["itemListElement"][0]["url"].endswith(f"/city/{first_row}/")
+    assert lists[0]["numberOfItems"] == len(lists[0]["itemListElement"])
