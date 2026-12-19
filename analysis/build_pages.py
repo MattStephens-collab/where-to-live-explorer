@@ -29,7 +29,7 @@ import pandas as pd
 from pipeline.db import connect
 from pipeline.config import ROOT
 
-from analysis import compare_pages, ranking_pages, remote_pages
+from analysis import compare_pages, ranking_pages, remote_pages, state_pages
 
 SITE = ROOT / "site"
 SITE_URL = os.environ.get("SITE_URL", "https://wheretolivecalc.com").rstrip("/")
@@ -60,7 +60,7 @@ def short(name):
     return name.replace(" Metro Area", "")
 
 
-SECTIONS = {"best-cities": "Best cities by job", "city": "City profiles", "compare": "Compare cities", "rankings": "Rankings",
+SECTIONS = {"best-cities": "Best cities by job", "city": "City profiles", "compare": "Compare cities", "rankings": "Rankings", "state": "States",
             "remote": "Remote workers", "about": "About"}
 
 
@@ -207,6 +207,7 @@ Prices overall are {price_txt}.</p>
 <p class="hint">Jobs with at least {MIN_WORKERS} workers here. Single filer, standard deduction, 1-bedroom Fair Market Rent.</p>
 {related_links(f"Compare {compare_pages.label(m['name'])} with", [(f"vs {n2}", u) for n2, u in compares])}
 {related_links(f"Other metro areas in {state_name(m)}", [(n2, f"../../city/{slug(n2)}/") for n2 in nearby])}
+<p><a href="../../state/{slug(state_pages.STATES.get(state_name(m), state_name(m)))}/">All {e(state_pages.STATES.get(state_name(m), state_name(m)))} metro areas side by side →</a></p>
 """
     return page(title, desc, f"city/{slug(name)}/", body, 2, name=name)
 
@@ -233,7 +234,7 @@ def main():
                         FROM metro_job WHERE median_annual_wage IS NOT NULL""", conn)
     conn.close()
 
-    for d in ("best-cities", "city", "compare", "rankings"):
+    for d in ("best-cities", "city", "compare", "rankings", "state"):
         shutil.rmtree(SITE / d, ignore_errors=True)
     urls = [f"{SITE_URL}/", f"{SITE_URL}/best-cities/", f"{SITE_URL}/city/"]
 
@@ -283,7 +284,7 @@ def main():
     by_state = {}
     for n in city_links:
         by_state.setdefault(n.split(", ")[-1].split("-")[0], []).append(n)
-    cl = "".join(f"<h2>{st}</h2><ul class=\"linklist\">" + "".join(
+    cl = "".join(f"<h2><a href=\"../state/{slug(state_pages.STATES.get(st, st))}/\">{e(state_pages.STATES.get(st, st))}</a></h2><ul class=\"linklist\">" + "".join(
         f'<li><a href="{slug(n)}/">{e(n)}</a></li>' for n in sorted(names)) + "</ul>" for st, names in sorted(by_state.items()))
     write(SITE / "city" / "index.html", page(
         f"Cost of living and pay in {len(city_links)} U.S. metro areas",
@@ -291,6 +292,8 @@ def main():
         "city/", f"<h1>City profiles</h1><p class=\"lede\">Rent, prices, taxes, pay and jobs for every metro area, grouped by state.</p>{cl}", 1))
 
     urls += cmp_urls
+    urls += state_pages.build(page, write, SITE, SITE_URL, (TAX_YEAR, FMR_YEAR, RPP_YEAR, WAGE_YEAR),
+                              slug, short, money, e, metros, mj)
     urls += ranking_pages.build(page, write, SITE, SITE_URL, (TAX_YEAR, FMR_YEAR, RPP_YEAR, WAGE_YEAR),
                                 slug, short, money, e, metros, mj)
 
