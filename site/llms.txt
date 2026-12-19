@@ -11,6 +11,7 @@ Data sources: BLS Occupational Employment and Wage Statistics (pay by job and me
 - [City pages](https://wheretolivecalc.com/city/): one page per metro with typical pay, take-home, rent, prices vs. U.S. average
 - [Compare two cities](https://wheretolivecalc.com/compare/): side-by-side pay, taxes, rent, prices and jobs for every pair of the 30 largest metros (435 pages)
 - [Rankings](https://wheretolivecalc.com/rankings/): the 110 metros over 500,000 people ranked on one number each (rent, salary needed for a 1-bedroom, pay, money left, prices, unemployment, home value to income)
+- [States](https://wheretolivecalc.com/state/): every metro in each state side by side, with the state's 2026 income tax at $60K and $100K
 - [Remote workers](https://wheretolivecalc.com/remote/): where a fixed remote salary ($50K to $200K) goes furthest
 - [About and methods](https://wheretolivecalc.com/about/): sources, assumptions and limits
 
