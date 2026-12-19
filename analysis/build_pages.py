@@ -29,7 +29,7 @@ import pandas as pd
 from pipeline.db import connect
 from pipeline.config import ROOT
 
-from analysis import compare_pages, remote_pages
+from analysis import compare_pages, ranking_pages, remote_pages
 
 SITE = ROOT / "site"
 SITE_URL = os.environ.get("SITE_URL", "https://wheretolivecalc.com").rstrip("/")
@@ -60,7 +60,7 @@ def short(name):
     return name.replace(" Metro Area", "")
 
 
-SECTIONS = {"best-cities": "Best cities by job", "city": "City profiles", "compare": "Compare cities",
+SECTIONS = {"best-cities": "Best cities by job", "city": "City profiles", "compare": "Compare cities", "rankings": "Rankings",
             "remote": "Remote workers", "about": "About"}
 
 
@@ -105,7 +105,7 @@ def page(title, description, canonical, body, depth, index=True, name=None):
 </head>
 <body>
 <div class="wrap page">
-<nav class="crumbs"><a href="{up}">Where-to-Live Explorer</a> · <a href="{up}best-cities/">Best cities by job</a> · <a href="{up}city/">City profiles</a> · <a href="{up}compare/">Compare cities</a> · <a href="{up}remote/">Remote workers</a></nav>
+<nav class="crumbs"><a href="{up}">Where-to-Live Explorer</a> · <a href="{up}best-cities/">Best cities by job</a> · <a href="{up}city/">City profiles</a> · <a href="{up}compare/">Compare cities</a> · <a href="{up}rankings/">Rankings</a> · <a href="{up}remote/">Remote workers</a></nav>
 {body}
 <footer><p>Data: BLS Occupational Employment &amp; Wage Statistics (May {WAGE_YEAR}), BLS unemployment, HUD FY{FMR_YEAR} Fair Market Rents,
 Census ACS 5-year, BEA Regional Price Parities ({RPP_YEAR}), {TAX_YEAR} taxes via PolicyEngine US. Updated {TODAY}.
@@ -178,6 +178,9 @@ def city_page(m, jobs_here, local, nearby=(), compares=()):
 
     stat = lambda v, label: f'<div class="stat"><b>{v}</b><span>{label}</span></div>'
     local_txt = f"<p class=\"hint\">Includes {e(local)} local income tax for people living in the city.</p>" if local else ""
+    local_txt += ("<p class=\"hint\">\"Salary for a 1-bedroom\" is the gross pay at which a year of 1-bedroom rent is 30% of income; "
+                  "HUD counts households paying more than that for housing as cost burdened. "
+                  "<a href=\"../../rankings/salary-needed/\">Compare big cities</a>.</p>")
     unemp = f"{m['unemployment_12mo_avg']:.1f}%" if pd.notna(m["unemployment_12mo_avg"]) else "—"
     body = f"""
 <h1>{e(name)}</h1>
@@ -192,6 +195,7 @@ Prices overall are {price_txt}.</p>
 {stat(unemp, "unemployment, 12-month average")}
 {stat(money(m['median_home_value']), "median home value")}
 {stat(money(a['take_home_pay']) if a is not None else "—", "typical take-home pay, single")}
+{stat(money(ranking_pages.salary_needed(m['fmr_1br'])) if pd.notna(m['fmr_1br']) else "—", "salary for a 1-bedroom at 30% of pay")}
 </div>
 {local_txt}
 <h2>Best-paid jobs in {e(name)}</h2>
@@ -229,7 +233,7 @@ def main():
                         FROM metro_job WHERE median_annual_wage IS NOT NULL""", conn)
     conn.close()
 
-    for d in ("best-cities", "city", "compare"):
+    for d in ("best-cities", "city", "compare", "rankings"):
         shutil.rmtree(SITE / d, ignore_errors=True)
     urls = [f"{SITE_URL}/", f"{SITE_URL}/best-cities/", f"{SITE_URL}/city/"]
 
@@ -287,6 +291,8 @@ def main():
         "city/", f"<h1>City profiles</h1><p class=\"lede\">Rent, prices, taxes, pay and jobs for every metro area, grouped by state.</p>{cl}", 1))
 
     urls += cmp_urls
+    urls += ranking_pages.build(page, write, SITE, SITE_URL, (TAX_YEAR, FMR_YEAR, RPP_YEAR, WAGE_YEAR),
+                                slug, short, money, e, metros, mj)
 
     # Remote-worker pages (same salary everywhere)
     shutil.rmtree(SITE / "remote", ignore_errors=True)
