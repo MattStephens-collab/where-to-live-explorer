@@ -9,6 +9,7 @@ Data sources: BLS Occupational Employment and Wage Statistics (pay by job and me
 - [Calculator](https://wheretolivecalc.com/): pick a job or enter a salary; cities ranked by money left after taxes and rent
 - [Best cities by job](https://wheretolivecalc.com/best-cities/): one page per occupation, ranking metros by pay left after taxes and rent
 - [City pages](https://wheretolivecalc.com/city/): one page per metro with typical pay, take-home, rent, prices vs. U.S. average
+- [Compare two cities](https://wheretolivecalc.com/compare/): side-by-side pay, taxes, rent, prices and jobs for every pair of the 30 largest metros (435 pages)
 - [Remote workers](https://wheretolivecalc.com/remote/): where a fixed remote salary ($50K to $200K) goes furthest
 - [About and methods](https://wheretolivecalc.com/about/): sources, assumptions and limits
 

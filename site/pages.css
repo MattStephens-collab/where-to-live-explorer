@@ -18,3 +18,4 @@
   .ptable .opt { display: none; }
   .ptable td, .ptable th { padding: 8px 5px; white-space: normal; }
 }
+.ptable .muted { white-space: nowrap; }

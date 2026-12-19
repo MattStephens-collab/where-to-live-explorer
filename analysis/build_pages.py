@@ -8,6 +8,7 @@ poorly. These pages put the real numbers straight into the HTML:
   site/city/<metro>/           a profile of one metro: pay, taxes, rent, prices,
                                unemployment, best-paid and most common jobs
   site/remote/<salary>/        "Best cities for remote workers earning $X" (analysis/remote_pages.py)
+  site/compare/<a>-vs-<b>/     two of the largest metros side by side (analysis/compare_pages.py)
   site/best-cities/, site/city/  index pages linking to all of the above
   site/sitemap.xml, site/robots.txt
 
@@ -28,7 +29,7 @@ import pandas as pd
 from pipeline.db import connect
 from pipeline.config import ROOT
 
-from analysis import remote_pages
+from analysis import compare_pages, remote_pages
 
 SITE = ROOT / "site"
 SITE_URL = os.environ.get("SITE_URL", "https://wheretolivecalc.com").rstrip("/")
@@ -59,7 +60,8 @@ def short(name):
     return name.replace(" Metro Area", "")
 
 
-SECTIONS = {"best-cities": "Best cities by job", "city": "City profiles", "remote": "Remote workers", "about": "About"}
+SECTIONS = {"best-cities": "Best cities by job", "city": "City profiles", "compare": "Compare cities",
+            "remote": "Remote workers", "about": "About"}
 
 
 def breadcrumbs(canonical, name):
@@ -103,7 +105,7 @@ def page(title, description, canonical, body, depth, index=True, name=None):
 </head>
 <body>
 <div class="wrap page">
-<nav class="crumbs"><a href="{up}">Where-to-Live Explorer</a> · <a href="{up}best-cities/">Best cities by job</a> · <a href="{up}city/">City profiles</a> · <a href="{up}remote/">Remote workers</a></nav>
+<nav class="crumbs"><a href="{up}">Where-to-Live Explorer</a> · <a href="{up}best-cities/">Best cities by job</a> · <a href="{up}city/">City profiles</a> · <a href="{up}compare/">Compare cities</a> · <a href="{up}remote/">Remote workers</a></nav>
 {body}
 <footer><p>Data: BLS Occupational Employment &amp; Wage Statistics (May {WAGE_YEAR}), BLS unemployment, HUD FY{FMR_YEAR} Fair Market Rents,
 Census ACS 5-year, BEA Regional Price Parities ({RPP_YEAR}), {TAX_YEAR} taxes via PolicyEngine US. Updated {TODAY}.
@@ -152,7 +154,7 @@ def related_links(heading, links):
         f'<li><a href="{u}">{e(n)}</a></li>' for n, u in links) + "</ul>"
 
 
-def city_page(m, jobs_here, local, nearby=()):
+def city_page(m, jobs_here, local, nearby=(), compares=()):
     name = short(m["name"])
     allj = jobs_here[jobs_here["occupation_code"] == "000000"]
     a = allj.iloc[0] if len(allj) else None
@@ -199,6 +201,7 @@ Prices overall are {price_txt}.</p>
 <div class="table-wrap always"><table class="ptable"><thead><tr><th>Job</th><th>Median pay</th><th>Left after taxes &amp; rent</th><th class="opt">Workers</th></tr></thead>
 <tbody>{job_rows(common)}</tbody></table></div>
 <p class="hint">Jobs with at least {MIN_WORKERS} workers here. Single filer, standard deduction, 1-bedroom Fair Market Rent.</p>
+{related_links(f"Compare {compare_pages.label(m['name'])} with", [(f"vs {n2}", u) for n2, u in compares])}
 {related_links(f"Other metro areas in {state_name(m)}", [(n2, f"../../city/{slug(n2)}/") for n2 in nearby])}
 """
     return page(title, desc, f"city/{slug(name)}/", body, 2, name=name)
@@ -226,9 +229,13 @@ def main():
                         FROM metro_job WHERE median_annual_wage IS NOT NULL""", conn)
     conn.close()
 
-    for d in ("best-cities", "city"):
+    for d in ("best-cities", "city", "compare"):
         shutil.rmtree(SITE / d, ignore_errors=True)
     urls = [f"{SITE_URL}/", f"{SITE_URL}/best-cities/", f"{SITE_URL}/city/"]
+
+    # City-vs-city pages for the largest metros (city pages link to them, so build first)
+    cmp_urls, cmp_links = compare_pages.build(page, write, SITE, SITE_URL, (TAX_YEAR, FMR_YEAR, RPP_YEAR, WAGE_YEAR),
+                                              slug, short, money, e, metros, mj)
 
     # Job pages
     ranked = mj[(mj["occupation_code"] != "000000") & (mj["employment"] >= MIN_WORKERS)
@@ -257,7 +264,7 @@ def main():
         same = metros[(metros["_state"] == m["_state"]) & (metros["cbsa_code"] != m["cbsa_code"])]
         nearby = [short(n) for n in same.sort_values("population", ascending=False)["name"].head(12)]
         write(SITE / "city" / slug(short(m["name"])) / "index.html",
-              city_page(m, jobs_here, local.get(m["cbsa_code"]), nearby))
+              city_page(m, jobs_here, local.get(m["cbsa_code"]), nearby, cmp_links.get(m["cbsa_code"], [])))
         urls.append(f"{SITE_URL}/city/{slug(short(m['name']))}/")
         city_links.append(short(m["name"]))
 
@@ -279,6 +286,8 @@ def main():
         "Rent, prices, taxes, pay and jobs for every U.S. metro area, from government data.",
         "city/", f"<h1>City profiles</h1><p class=\"lede\">Rent, prices, taxes, pay and jobs for every metro area, grouped by state.</p>{cl}", 1))
 
+    urls += cmp_urls
+
     # Remote-worker pages (same salary everywhere)
     shutil.rmtree(SITE / "remote", ignore_errors=True)
     urls += remote_pages.build(page, write, SITE, SITE_URL, TAX_YEAR, FMR_YEAR, slug, short, money, e)
@@ -287,7 +296,7 @@ def main():
     sitemap = "".join(f"<url><loc>{u}</loc><lastmod>{TODAY}</lastmod></url>" for u in urls)
     write(SITE / "sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{sitemap}</urlset>\n')
     write(SITE / "robots.txt", f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n")
-    print(f"Wrote {len(job_links)} job pages, {len(city_links)} city pages and a sitemap with {len(urls)} URLs")
+    print(f"Wrote {len(job_links)} job pages, {len(city_links)} city pages, {len(cmp_urls) - 1} comparisons and a sitemap with {len(urls)} URLs")
 
 
 if __name__ == "__main__":
