@@ -44,3 +44,20 @@ def test_ranked_pages_have_an_item_list_that_matches_the_table():
     first_row = re.search(r'<tbody><tr><td>1</td><td><a href="\.\./\.\./city/([^/]+)/"', text).group(1)
     assert lists[0]["itemListElement"][0]["url"].endswith(f"/city/{first_row}/")
     assert lists[0]["numberOfItems"] == len(lists[0]["itemListElement"])
+
+
+def test_lastmod_only_moves_when_a_page_changes():
+    from analysis import build_pages as bp
+    url = f"{bp.SITE_URL}/city/denver-aurora-centennial-co/"
+    old = {url: "2026-01-01"}
+    bp.CHANGED.clear()
+    assert bp.lastmod(url, old) == "2026-01-01"          # same HTML as before: keep the old date
+    bp.CHANGED.add("city/denver-aurora-centennial-co/index.html")
+    assert bp.lastmod(url, old) == bp.TODAY             # HTML changed: today
+    assert bp.lastmod(f"{bp.SITE_URL}/state/new-page/", old) == bp.TODAY   # new page: today
+    bp.CHANGED.clear()
+
+
+def test_footer_shows_data_date_not_build_date():
+    text = (SITE / "city" / "denver-aurora-centennial-co" / "index.html").read_text()
+    assert "Data updated " in text and "Updated 20" not in text

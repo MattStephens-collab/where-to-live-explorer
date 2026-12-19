@@ -42,6 +42,11 @@ TOP_N = 25
 _m = re.search(r'<meta name="wtl-analytics" content="([^"]*)">', (SITE / "index.html").read_text())
 ANALYTICS = _m.group(1) if _m else ""
 TODAY = date.today().isoformat()
+GENERATED = ("best-cities", "city", "compare", "rankings", "state", "remote")
+# Pages as they were before this build, so the sitemap's <lastmod> only moves when a page really changes
+# (Google stops trusting lastmod on sites where it changes on every rebuild).
+OLD_PAGES = {}
+CHANGED = set()
 
 e = html.escape
 
@@ -118,7 +123,7 @@ def page(title, description, canonical, body, depth, index=True, name=None, rank
 <nav class="crumbs"><a href="{up}">Where-to-Live Explorer</a> · <a href="{up}best-cities/">Best cities by job</a> · <a href="{up}city/">City profiles</a> · <a href="{up}compare/">Compare cities</a> · <a href="{up}rankings/">Rankings</a> · <a href="{up}remote/">Remote workers</a></nav>
 {body}
 <footer><p>Data: BLS Occupational Employment &amp; Wage Statistics (May {WAGE_YEAR}), BLS unemployment, HUD FY{FMR_YEAR} Fair Market Rents,
-Census ACS 5-year, BEA Regional Price Parities ({RPP_YEAR}), {TAX_YEAR} taxes via PolicyEngine US. Updated {TODAY}.
+Census ACS 5-year, BEA Regional Price Parities ({RPP_YEAR}), {TAX_YEAR} taxes via PolicyEngine US. Data updated {DATA_DATE}.
 <a href="{up}#how">How the numbers work</a> · <a href="https://github.com/MattStephens-collab/where-to-live-explorer">Source code</a></p></footer>
 </div>
 </body>
@@ -229,11 +234,33 @@ def state_name(m):
 
 def write(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
+    rel = path.relative_to(SITE).as_posix()
+    if OLD_PAGES.get(rel) != text:
+        CHANGED.add(rel)
     path.write_text(text)
 
 
+def snapshot_old_pages():
+    """Remember every generated page and the old sitemap dates before the folders are rebuilt."""
+    for d in GENERATED:
+        for f in (SITE / d).rglob("index.html"):
+            OLD_PAGES[f.relative_to(SITE).as_posix()] = f.read_text()
+    old = (SITE / "sitemap.xml").read_text() if (SITE / "sitemap.xml").exists() else ""
+    return dict(re.findall(r"<loc>([^<]+)</loc><lastmod>([^<]+)</lastmod>", old))
+
+
+def lastmod(url, old_dates):
+    """Today if the page is new or its HTML changed in this build; otherwise the date it last changed."""
+    rel = url[len(SITE_URL) + 1:] + "index.html"
+    if rel.split("/")[0] in GENERATED and (rel in CHANGED or url not in old_dates):
+        return TODAY
+    return old_dates.get(url, TODAY)
+
+
 def main():
-    global WAGE_YEAR, FMR_YEAR, RPP_YEAR, TAX_YEAR
+    global WAGE_YEAR, FMR_YEAR, RPP_YEAR, TAX_YEAR, DATA_DATE
+    DATA_DATE = json.loads((SITE / "data" / "metros.json").read_text())["generated"]
+    old_dates = snapshot_old_pages()
     conn = connect()
     WAGE_YEAR = conn.execute("SELECT MAX(year) FROM wages").fetchone()[0]
     FMR_YEAR = conn.execute("SELECT MAX(year) FROM fair_market_rents").fetchone()[0]
@@ -313,9 +340,10 @@ def main():
     urls += remote_pages.build(page, write, SITE, SITE_URL, TAX_YEAR, FMR_YEAR, slug, short, money, e)
     urls.append(f"{SITE_URL}/about/")  # hand-written page (site/about/index.html)
 
-    sitemap = "".join(f"<url><loc>{u}</loc><lastmod>{TODAY}</lastmod></url>" for u in urls)
+    sitemap = "".join(f"<url><loc>{u}</loc><lastmod>{lastmod(u, old_dates)}</lastmod></url>" for u in urls)
     write(SITE / "sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{sitemap}</urlset>\n')
     write(SITE / "robots.txt", f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n")
+    print(f"{len(CHANGED)} pages changed in this build")
     print(f"Wrote {len(job_links)} job pages, {len(city_links)} city pages, {len(cmp_urls) - 1} comparisons and a sitemap with {len(urls)} URLs")
 
 
